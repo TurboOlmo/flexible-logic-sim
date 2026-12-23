@@ -35,13 +35,13 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <div id="menu" hidden></div>
 <script>
 {
-const BUILD=3,$=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
+const BUILD=4,$=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
 const T={
-  button:{n:'Button',w:64,h:64,p:[['out',46,0,'wire']]},
-  switch:{n:'Switch',w:64,h:64,p:[['out',46,0,'wire']]},
+  button:{n:'Button',w:64,h:72,p:[['out',46,0,'wire']]},
+  switch:{n:'Switch',w:64,h:72,p:[['out',46,0,'wire']]},
   clock:{n:'Clock',w:64,h:44,p:[['out',46,0,'wire']]},
   lamp:{n:'Lamp',w:48,h:48,p:[['in',-38,0,'wire']]},
   node:{n:'Node',w:0,h:0,p:[['node',0,0,'']]},
@@ -91,7 +91,7 @@ function settle(){for(let i=0;i<60;i++){let ch=false;for(const e of els){const f
 
 /* ---------- editing ---------- */
 const snap=()=>JSON.stringify({els:els.map(({id,t,x,y,o,on})=>({id,t,x,y,o,on})),wires,labels});
-function restore(s){const d=JSON.parse(s);for(const e of d.els){const q=by.get(e.id);if(q){e.o=q.o;e.on=q.on}}els=d.els;wires=d.wires;labels=d.labels;compile();if(sel&&!alive(sel))sel=null;ui()}
+function restore(s){const d=JSON.parse(s);for(const e of d.els){const q=by.get(e.id);if(q){e.o=q.o;e.on=q.on;e.a=q.a}}els=d.els;wires=d.wires;labels=d.labels;compile();if(sel&&!alive(sel))sel=null;ui()}
 const alive=s=>s.w?wires.some(w=>w.id===s.w):by.has(s.e);
 function keep(s){if(s===snap())return;undo.push(s);if(undo.length>200)undo.shift();redo=[];ui()}
 function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('del').disabled=!sel;dirty=true}
@@ -122,7 +122,7 @@ function hitWires(p,r){const out=[];for(const w of wires){const k=curve(at(w.a),
   for(let i=1;i<=20;i++){const b=onCurve(k,i/20),dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1))),x=a.x+dx*t,y=a.y+dy*t,d=Math.hypot(p.x-x,p.y-y);if(d<m){m=d;best={id:w.id,x,y,w,d}}a=b}if(best)out.push(best)}return out.sort((a,b)=>a.d-b.d)}
 const hitWire=(p,r)=>hitWires(p,r)[0]||null;
 const hitBody=p=>els.findLast(e=>T[e.t].w&&Math.abs(p.x-e.x)<=T[e.t].w/2&&Math.abs(p.y-e.y)<=T[e.t].h/2);
-const onFace=(e,p)=>(e.t==='switch'||e.t==='button')&&p.y>e.y-10;
+const onFace=(e,p)=>(e.t==='switch'||e.t==='button')&&p.y>e.y-16;
 const name=t=>{const e=by.get(t[0]);return(T[e.t].n+' '+T[e.t].p[t[1]][3]).trim()};
 // What a dragged wire would join if released now.
 function aim(from,p){
@@ -213,6 +213,36 @@ for(const t of['gesturestart','gesturechange','gestureend','contextmenu','select
 let CW=0,CH=0;
 function path(k){g.beginPath();g.moveTo(k[0].x,k[0].y);g.bezierCurveTo(k[1].x,k[1].y,k[2].x,k[2].y,k[3].x,k[3].y)}
 const box=(x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,r)};
+// Moving parts: a runs from 0 (up, or off) to 1 (down, or on).
+const want=e=>e.t==='switch'?(e.on?1:0):e.held||e.o?1:0,still=matchMedia('(prefers-reduced-motion:reduce)');
+function animate(dt){for(const e of els){if(e.t!=='switch'&&e.t!=='button')continue;const w=want(e);e.a??=w;if(e.a===w)continue;
+  const m=still.matches?1:dt/(e.t==='button'?.06:.11);e.a=w>e.a?Math.min(w,e.a+m):Math.max(w,e.a-m);dirty=true}}
+const mix=(p,q,t)=>'rgb('+p.map((v,i)=>Math.round(v+(q[i]-v)*t))+')';
+const shade=(y0,y1,p,q)=>{const l=g.createLinearGradient(0,y0,0,y1);l.addColorStop(0,p);l.addColorStop(1,q);return l};
+const disc=(x,y,r,f)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=f;g.fill()};
+function plate(x,y){
+  box(x-32,y+30,64,6,[0,0,7,7]);g.fillStyle='#a9bdb4';g.fill();
+  g.strokeStyle='#8fa69c';g.lineWidth=2.5;for(const q of[-29,-24])g.beginPath(),g.moveTo(x-11,y+q),g.lineTo(x+11,y+q),g.stroke();
+}
+function drawButton(x,y,a){
+  plate(x,y);y+=6;const lift=7*(1-a),R=18;
+  disc(x,y,R+4.5,'#1a2e29');disc(x,y+1,R+2.5,'#0c1815');
+  const side=mix([140,30,28],[14,120,62],a),top=mix([232,72,64],[53,224,127],a),hi=mix([255,128,116],[150,255,196],a);
+  // Side wall of the cap, then its face on top.
+  g.beginPath();g.arc(x,y+2,R,0,Math.PI);g.lineTo(x-R,y+2-lift);g.arc(x,y+2-lift,R,Math.PI,0,true);g.closePath();g.fillStyle=side;g.fill();
+  disc(x,y+2-lift,R,shade(y+2-lift-R,y+2-lift+R,hi,top));
+  disc(x,y+2-lift,R-4,shade(y+2-lift-R,y+2-lift+R,top,hi));
+}
+function drawSwitch(x,y,a){
+  plate(x,y);y+=7;const w=52,h=30,k=x-11+22*a;
+  box(x-w/2,y-h/2,w,h,h/2);g.fillStyle=mix([38,62,55],[53,224,127],a);g.fill();
+  g.save();g.clip();box(x-w/2,y-h/2-4,w,9,0);g.fillStyle='rgba(0,0,0,.22)';g.fill();g.restore();
+  // Line for on, ring for off, on whichever side the knob has left.
+  g.lineWidth=2.5;g.globalAlpha=a;g.strokeStyle=COL.ink;g.beginPath();g.moveTo(x-13,y-5);g.lineTo(x-13,y+5);g.stroke();
+  g.globalAlpha=1-a;g.strokeStyle='#9fbdb3';g.beginPath();g.arc(x+13,y,4.5,0,7);g.stroke();g.globalAlpha=1;
+  disc(k,y+2.5,12.5,'rgba(0,0,0,.4)');disc(k,y,12.5,shade(y-12,y+12,'#ffffff','#c3d2cb'));
+  g.strokeStyle='#93a89f';g.lineWidth=2;for(const q of[-4,0,4])g.beginPath(),g.moveTo(k+q,y-4.5),g.lineTo(k+q,y+4.5),g.stroke();
+}
 function draw(){
   const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
   if(CW!==W*d||CH!==H*d){CW=W*d;CH=H*d;c.width=CW;c.height=CH}
@@ -234,10 +264,8 @@ function draw(){
       box(x,y,D.w,D.h,e.t==='lamp'?24:7);g.fillStyle=lit&&(e.t==='lamp'||e.t==='clock')?COL.on:e.t==='lamp'?'#3c5a52':COL.block;g.fill();
       if(on){g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
       g.fillStyle=COL.ink;
-      if(e.t==='switch'||e.t==='button'){
-        g.font='600 13px system-ui,sans-serif';g.fillText(D.n,e.x,e.y-20);
-        const o=e.t==='switch'?e.on:e.o;box(x+5,e.y-8,D.w-10,D.h/2+3,5);g.fillStyle=o?COL.on:'#3c5a52';g.fill();
-        g.fillStyle=o?COL.ink:'#fff';g.font='600 15px system-ui,sans-serif';g.fillText(e.t==='switch'?(o?'On':'Off'):'Press',e.x,e.y+10);
+      if(e.t==='switch'||e.t==='button'){(e.t==='switch'?drawSwitch:drawButton)(e.x,e.y,e.a??want(e));
+        if(on){box(x,y,D.w,D.h,7);g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
       }else if(e.t!=='lamp'){g.font='600 '+(D.n.length>4?15:17)+'px system-ui,sans-serif';g.fillText(D.n,e.x,e.y+1)}
       D.p.forEach((_,i)=>dot(at([e.id,i]),7,nets[e.k[i]]));
     }else{if(on){g.beginPath();g.arc(e.x,e.y,14,0,7);g.fillStyle=COL.sel;g.fill()}dot(e,7.5,nets[e.k[0]])}
@@ -285,7 +313,7 @@ for(const r of[['button','switch','clock','lamp','node','buffer'],['not','and','
   const d=document.createElement('div');d.className='row';
   for(const t of r){const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;b.onclick=()=>{
     const s=snap(),m=world({x:c.clientWidth/2,y:c.clientHeight/2});let x=grid(m.x),y=grid(m.y);
-    while(els.some(e=>Math.abs(e.x-x)<48&&Math.abs(e.y-y)<48))y+=SNAP*6;
+    while(els.some(e=>Math.abs(e.x-x)<48&&Math.abs(e.y-y)<72))y+=SNAP*7;
     const e=add(t,x,y);sel={e:e.id};compile();keep(s);ui();say(T[t].n+' added. Drag to move it');
   };d.append(b)}
   $('parts').append(d);
@@ -297,7 +325,7 @@ $('redo').onclick=()=>{if(redo.length){undo.push(snap());restore(redo.pop());say
 addEventListener('resize',()=>dirty=true);
 
 let last=performance.now(),owed=0;
-function frame(t){owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw()}requestAnimationFrame(frame)}
+function frame(t){animate((t-last)/1000);owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw()}requestAnimationFrame(frame)}
 loadTests();ui();go(jumps[0]);say('Build '+BUILD+'. Drag from a dot to pull a wire');requestAnimationFrame(frame);
 // Read-only look inside, for automated checks.
 window.sim={state:()=>({els:els.map(e=>({...e,v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:val(w.a)})),view:{...view},sel,jumps})};
