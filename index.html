@@ -1,98 +1,289 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Touch test canvas</title>
-<meta name="claude:search" content="A full-screen touch test for phones. Drag three blocks around, pull wires between their dots, and long-press or pinch to check that the browser does not select text, zoom or scroll. Dark grid canvas with a live gesture readout.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Flexible logic sim</title>
+<meta name="description" content="A phone-first logic simulator. Wires are only on or off, and anything connects to anything.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Logic Sim">
+<meta name="theme-color" content="#10231f">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
-html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#10231f;color:#e9f5ef;font:16px/1.4 system-ui,sans-serif}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#top{position:absolute;left:16px;right:16px;top:12px;pointer-events:none}
-h1{font-size:20px;margin:0}
-p{margin:2px 0 0}
-#bad{color:#ff9b85}
-button{position:absolute;right:16px;bottom:20px;height:48px;padding:0 20px;border:0;border-radius:8px;background:#e9f5ef;color:#10231f;font:600 16px system-ui,sans-serif}
-button:focus-visible{outline:3px solid #ff9b85}
+html,body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:none;background:#10231f;color:#e9f5ef;font:16px/1.3 system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+canvas{flex:1;min-height:0;width:100%;display:block}
+#top{background:#1b3a33;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
+#say{margin:0 4px 8px;height:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.row{display:flex;gap:4px}.row+.row{margin-top:4px}
+#parts{background:#1b3a33;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+button{flex:1;min-width:0;height:44px;padding:0;border:0;border-radius:6px;background:#2d574d;color:inherit;font:600 13px system-ui,sans-serif}
+button:active{background:#43796c}
+button:disabled{opacity:.35}
+button:focus-visible{outline:2px solid #5cc8ff}
+#menu{position:absolute;inset:0;background:#10231f;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#menu *{touch-action:pan-y}
+#menu[hidden]{display:none}
+#menu h2{font-size:20px;margin:0 0 12px}
+#menu button{display:block;width:100%;text-align:left;padding:0 14px;margin-bottom:6px;font-size:16px}
+#menu .alt{background:#e9f5ef;color:#10231f}
 </style></head><body>
-<canvas id="c" aria-label="Touch test canvas"></canvas>
-<div id="top"><h1>Touch test</h1><p id="now">Drag a block, hold it, pinch the background, or pull a wire from a dot.</p><p id="bad">Browser interference: none seen</p></div>
-<button id="reset">Reset</button>
+<div id="top"><p id="say" aria-live="polite"></p><div class="row">
+<button id="tests">Tests</button><button id="speed">Normal</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="del">Delete</button></div></div>
+<canvas id="c" aria-label="Circuit"></canvas>
+<div id="parts"></div>
+<div id="menu" hidden></div>
 <script>
 {
-const c=document.getElementById('c'),g=c.getContext('2d'),now=document.getElementById('now'),bad=document.getElementById('bad');
-const W=92,H=60,R=30;
-let blocks,wires,view,W0=0,H0=0;
-const ptr=new Map();let drag=null,wire=null,pinch=null,hold=0,held=null;
-const issues=new Set();
-const say=t=>now.textContent=t;
-const flag=t=>{issues.add(t);bad.textContent='Browser interference: '+[...issues].join(', ')};
-function reset(){
-  const m=Math.min(innerWidth,520);
-  blocks=[{n:'A',x:m*.25,y:200},{n:'B',x:m*.7,y:300},{n:'C',x:m*.3,y:420}];
-  wires=[[0,1]];view={x:0,y:0,s:1};drag=wire=pinch=held=null;clearTimeout(hold);ptr.clear();issues.clear();
-  bad.textContent='Browser interference: none seen';draw();
+const BUILD=2,$=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
+const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
+// Finger distances, in screen pixels, so they stay the same at any zoom.
+const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
+const T={
+  button:{n:'Button',w:64,h:64,p:[['out',46,0,'wire']]},
+  switch:{n:'Switch',w:64,h:64,p:[['out',46,0,'wire']]},
+  clock:{n:'Clock',w:64,h:44,p:[['out',46,0,'wire']]},
+  lamp:{n:'Lamp',w:48,h:48,p:[['in',-38,0,'wire']]},
+  node:{n:'Node',w:0,h:0,p:[['node',0,0,'']]},
+  buffer:{n:'Buffer',w:64,h:44,p:ONE,f:a=>a},
+  not:{n:'NOT',w:64,h:44,p:ONE,f:a=>1-a},
+  and:{n:'AND',w:64,h:60,p:TWO,f:(a,b)=>a&b},
+  or:{n:'OR',w:64,h:60,p:TWO,f:(a,b)=>a|b},
+  xor:{n:'XOR',w:64,h:60,p:TWO,f:(a,b)=>a^b},
+  nand:{n:'NAND',w:64,h:60,p:TWO,f:(a,b)=>1-(a&b)},
+  nor:{n:'NOR',w:64,h:60,p:TWO,f:(a,b)=>1-(a|b)},
+  xnor:{n:'XNOR',w:64,h:60,p:TWO,f:(a,b)=>1-(a^b)}
+};
+const SPEEDS=[['Slow',4],['Normal',30],['Fast',600]];
+let els=[],wires=[],labels=[],nextId=1,sel=null,view={x:0,y:0,s:1},dirty=true,speed=1,tick=0;
+let undo=[],redo=[],by=new Map(),nets=new Uint8Array(0),netOf=new Map();
+const say=t=>{$('say').textContent=t};
+
+/* ---------- logic: every joined-up group of wires and pins is one net, on or off ---------- */
+const key=(id,p)=>id+':'+p;
+function compile(){
+  by=new Map(els.map(e=>[e.id,e]));
+  const up=new Map(),find=k=>{while(up.get(k)!==k){up.set(k,up.get(up.get(k)));k=up.get(k)}return k};
+  for(const e of els)T[e.t].p.forEach((_,i)=>up.set(key(e.id,i),key(e.id,i)));
+  wires=wires.filter(w=>up.has(key(...w.a))&&up.has(key(...w.b)));
+  for(const w of wires)up.set(find(key(...w.a)),find(key(...w.b)));
+  const idx=new Map();netOf=new Map();
+  for(const k of up.keys()){const r=find(k);if(!idx.has(r))idx.set(r,idx.size);netOf.set(k,idx.get(r))}
+  for(const e of els)e.k=T[e.t].p.map((_,i)=>netOf.get(key(e.id,i)));
+  nets=new Uint8Array(idx.size);drive();dirty=true;
 }
+function drive(){nets.fill(0);for(const e of els)if(e.o){const p=T[e.t].p.length-1;if(T[e.t].p[p][0]==='out')nets[e.k[p]]=1}}
+const val=t=>nets[netOf.get(key(...t))]||0;
+function step(){
+  tick++;let ch=false;
+  for(const e of els){
+    const f=T[e.t].f;let n=e.o;
+    if(f)n=f(nets[e.k[0]],nets[e.k[1]]);
+    else if(e.t==='clock')n=Math.floor(tick/15)&1;
+    else if(e.t==='button')n=e.held||tick<(e.until||0)?1:0;
+    else if(e.t==='switch')n=e.on?1:0;
+    if(n!==e.o){e.o=n;ch=true}
+  }
+  if(ch){drive();dirty=true}
+}
+// A freshly loaded circuit settles one gate at a time, so latches pick a state.
+function settle(){for(let i=0;i<60;i++){let ch=false;for(const e of els){const f=T[e.t].f;if(!f)continue;const n=f(nets[e.k[0]],nets[e.k[1]]);if(n!==e.o){e.o=n;drive();ch=true}}if(!ch)break}}
+
+/* ---------- editing ---------- */
+const snap=()=>JSON.stringify({els:els.map(({id,t,x,y,o,on})=>({id,t,x,y,o,on})),wires,labels});
+function restore(s){const d=JSON.parse(s);for(const e of d.els){const q=by.get(e.id);if(q){e.o=q.o;e.on=q.on}}els=d.els;wires=d.wires;labels=d.labels;compile();if(sel&&!alive(sel))sel=null;ui()}
+const alive=s=>s.w?wires.some(w=>w.id===s.w):by.has(s.e);
+function keep(s){if(s===snap())return;undo.push(s);if(undo.length>200)undo.shift();redo=[];ui()}
+function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('del').disabled=!sel;dirty=true}
+const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};els.push(e);by.set(e.id,e);return e};
+const link=(a,b)=>{const w={id:nextId++,a,b};wires.push(w);return w};
+const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+const linked=(a,b)=>wires.some(w=>same(w.a,a)&&same(w.b,b)||same(w.a,b)&&same(w.b,a));
+function split(id,p){const w=wires.find(w=>w.id===id),n=add('node',p.x,p.y);wires=wires.filter(q=>q!==w);link(w.a,[n.id,0]);link([n.id,0],w.b);return n}
+function remove(){
+  if(!sel)return;const s=snap();
+  if(sel.w)wires=wires.filter(w=>w.id!==sel.w);
+  else{
+    const e=by.get(sel.e),mine=wires.filter(w=>w.a[0]===e.id||w.b[0]===e.id);
+    els=els.filter(q=>q!==e);wires=wires.filter(w=>!mine.includes(w));
+    // Deleting a bend in a wire puts the wire back.
+    if(e.t==='node'&&mine.length===2){const[a,b]=mine.map(w=>w.a[0]===e.id?w.b:w.a);if(!same(a,b)&&!linked(a,b))link(a,b)}
+  }
+  sel=null;compile();keep(s);ui();say('Deleted');
+}
+
+/* ---------- geometry ---------- */
 const world=p=>({x:(p.x-view.x)/view.s,y:(p.y-view.y)/view.s});
-const dot=(b,r)=>({x:b.x+(r?W/2:-W/2),y:b.y});
-function hitDot(p){let best=null,d0=R/Math.min(view.s,1);
-  blocks.forEach((b,i)=>[0,1].forEach(r=>{const q=dot(b,r),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<d0){d0=d;best={i,r}}}));return best}
-const hitBlock=p=>blocks.findLastIndex(b=>Math.abs(p.x-b.x)<W/2&&Math.abs(p.y-b.y)<H/2);
-function line(a,b){const k=Math.max(40,Math.abs(b.x-a.x)/2);g.beginPath();g.moveTo(a.x,a.y);g.bezierCurveTo(a.x+k,a.y,b.x-k,b.y,b.x,b.y);g.stroke()}
-function draw(){
-  const d=devicePixelRatio||1;
-  if(W0!==innerWidth*d||H0!==innerHeight*d){W0=c.width=innerWidth*d;H0=c.height=innerHeight*d;W0=innerWidth*d;H0=innerHeight*d}
-  g.setTransform(d,0,0,d,0,0);g.fillStyle='#10231f';g.fillRect(0,0,innerWidth,innerHeight);
-  const s=32*view.s;g.fillStyle='#2d4a43';
-  for(let x=((view.x%s)+s)%s;x<innerWidth;x+=s)for(let y=((view.y%s)+s)%s;y<innerHeight;y+=s)g.fillRect(x-1,y-1,2,2);
-  g.translate(view.x,view.y);g.scale(view.s,view.s);
-  g.lineWidth=4;g.strokeStyle='#7fe0b0';wires.forEach(([a,b])=>line(dot(blocks[a],1),dot(blocks[b],0)));
-  if(wire){g.strokeStyle='#ff9b85';const q=dot(blocks[wire.i],wire.r);wire.r?line(q,wire.p):line(wire.p,q)}
-  g.textAlign='center';g.textBaseline='middle';g.font='600 22px system-ui,sans-serif';
-  blocks.forEach((b,i)=>{g.fillStyle=held===i?'#ff9b85':'#e9f5ef';g.fillRect(b.x-W/2,b.y-H/2,W,H);g.fillStyle='#10231f';g.fillText(b.n,b.x,b.y);
-    [0,1].forEach(r=>{const q=dot(b,r);g.beginPath();g.arc(q.x,q.y,10,0,7);g.fillStyle='#7fe0b0';g.fill();g.lineWidth=3;g.strokeStyle='#10231f';g.stroke()})});
+const at=t=>{const e=by.get(t[0]),p=T[e.t].p[t[1]];return{x:e.x+p[1],y:e.y+p[2],d:Math.sign(p[1])}};
+function curve(a,b){const k=Math.min(48,Math.hypot(b.x-a.x,b.y-a.y)*.4),q=(m,o)=>m.d?{x:m.x+m.d*k,y:m.y}:{x:m.x+(o.x-m.x)*.33,y:m.y+(o.y-m.y)*.33};return[a,q(a,b),q(b,a),b]}
+function onCurve([a,p,q,b],t){const u=1-t,A=u*u*u,B=3*u*u*t,C=3*u*t*t,D=t*t*t;return{x:A*a.x+B*p.x+C*q.x+D*b.x,y:A*a.y+B*p.y+C*q.y+D*b.y}}
+function hitPin(p,r,not){let best=null,m=r/view.s;for(const e of els)T[e.t].p.forEach((_,i)=>{const t=[e.id,i];if(not&&same(t,not))return;const q=at(t),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<m){m=d;best=t}});return best}
+function hitWire(p,r){let best=null,m=r/view.s;for(const w of wires){const k=curve(at(w.a),at(w.b));let a=k[0];
+  for(let i=1;i<=20;i++){const b=onCurve(k,i/20),dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1))),x=a.x+dx*t,y=a.y+dy*t,d=Math.hypot(p.x-x,p.y-y);if(d<m){m=d;best={id:w.id,x,y,w}}a=b}}return best}
+const hitBody=p=>els.findLast(e=>T[e.t].w&&Math.abs(p.x-e.x)<=T[e.t].w/2&&Math.abs(p.y-e.y)<=T[e.t].h/2);
+const onFace=(e,p)=>(e.t==='switch'||e.t==='button')&&p.y>e.y-10;
+const name=t=>{const e=by.get(t[0]);return(T[e.t].n+' '+T[e.t].p[t[1]][3]).trim()};
+// What a dragged wire would join if released now.
+function aim(from,p){
+  const t=hitPin(p,TARGET,from);
+  if(t)return linked(from,t)?{no:'Already connected to '+name(t)}:{t,x:at(t).x,y:at(t).y,n:name(t)};
+  if(hitBody(p))return null;
+  const w=hitWire(p,TOWIRE);
+  return w&&!same(w.w.a,from)&&!same(w.w.b,from)?{w:w.id,x:w.x,y:w.y,n:'this wire'}:null;
 }
-function two(){const[a,b]=[...ptr.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}}
+
+/* ---------- touch ---------- */
+const ptr=new Map();let act=null,pinch=null,dead=false,face=null,faceT=0;
+const pos=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+const two=()=>{const[a,b]=[...ptr.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}};
+function letGo(){clearTimeout(faceT);if(face){face.held=false;face=null}}
+function cancel(){letGo();if(act?.s)restore(act.s);if(act?.was!==undefined)sel=act.was;act=null;ui()}
+function push(e){face=e;e.held=true;e.until=tick+3}
 c.addEventListener('pointerdown',e=>{
   try{c.setPointerCapture(e.pointerId)}catch{}
-  const p={x:e.clientX,y:e.clientY};ptr.set(e.pointerId,p);clearTimeout(hold);
-  if(ptr.size===2){drag=wire=null;held=null;const t=two();pinch={...t,v:{...view}};say('Two fingers down');draw();return}
-  if(ptr.size>2)return;
-  const w=world(p),h=hitDot(w),i=hitBlock(w);
-  if(h){wire={...h,p:w};say('Pulling a wire')}
-  else if(i>=0){drag={i,dx:blocks[i].x-w.x,dy:blocks[i].y-w.y,sx:p.x,sy:p.y};say('Touching '+blocks[i].n)}
-  else{drag={pan:1,x:p.x-view.x,y:p.y-view.y,sx:p.x,sy:p.y};say('Touching the background')}
-  hold=setTimeout(()=>{if(i>=0&&!h)held=i;say('Long press registered');draw()},500);draw();
+  const p=pos(e);ptr.set(e.pointerId,p);
+  if(ptr.size===2){cancel();dead=true;pinch={...two(),v:{...view}};return}
+  if(ptr.size>2||dead)return;
+  act={k:'wait',p,w:world(p)};
+  const b=hitBody(act.w);if(b?.t==='button'&&onFace(b,act.w))faceT=setTimeout(()=>{if(by.get(b.id)===b)push(b)},90);
 });
-c.addEventListener('pointermove',e=>{
-  if(!ptr.has(e.pointerId))return;const p={x:e.clientX,y:e.clientY};ptr.set(e.pointerId,p);
-  if(pinch&&ptr.size>=2){const t=two(),s=Math.min(3,Math.max(.4,pinch.v.s*t.d/pinch.d)),k=s/pinch.v.s;
-    view={s,x:t.x-(pinch.x-pinch.v.x)*k,y:t.y-(pinch.y-pinch.v.y)*k};say('Canvas zoom '+Math.round(s*100)+'%')}
-  else if(wire){wire.p=world(p);clearTimeout(hold)}
-  else if(drag){if(!drag.go&&Math.hypot(p.x-drag.sx,p.y-drag.sy)<8)return;drag.go=1;clearTimeout(hold);
-    if(drag.pan){view.x=p.x-drag.x;view.y=p.y-drag.y;say('Moving the canvas')}
-    else{const w=world(p),b=blocks[drag.i];b.x=w.x+drag.dx;b.y=w.y+drag.dy;say('Dragging '+b.n)}}
-  draw();
-});
-function up(e){
-  if(!ptr.delete(e.pointerId))return;clearTimeout(hold);
-  if(e.type==='pointercancel')flag('touch was taken over');
-  else if(wire){const h=hitDot(wire.p);
-    if(h&&h.i!==wire.i&&h.r!==wire.r){const w=wire.r?[wire.i,h.i]:[h.i,wire.i];if(!wires.some(x=>x[0]===w[0]&&x[1]===w[1]))wires.push(w);say('Wire connected')}
-    else say('Wire dropped')}
-  if(ptr.size<2)pinch=null;drag=wire=held=null;draw();
+function begin(){
+  const w=act.w,b=hitBody(w),picked=sel?.e&&by.get(sel.e);letGo();
+  const near=picked&&T[picked.t].w===0&&Math.hypot(w.x-picked.x,w.y-picked.y)<START/view.s;
+  if(picked&&(b===picked||near)){act={k:'move',e:picked.id,dx:picked.x-w.x,dy:picked.y-w.y,s:snap()};return}
+  const t=hitPin(w,START);
+  if(t){act={k:'wire',from:t,p:w,to:null};return}
+  const h=!b&&hitWire(w,TOWIRE);
+  if(h){const s=snap(),was=sel,n=split(h.id,h);sel=null;compile();act={k:'move',e:n.id,dx:0,dy:0,s,was,fresh:1};return}
+  act={k:'pan',x:act.p.x-view.x,y:act.p.y-view.y};
 }
-c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+const grid=v=>Math.round(v/SNAP)*SNAP;
+c.addEventListener('pointermove',e=>{
+  if(!ptr.has(e.pointerId))return;const p=pos(e);ptr.set(e.pointerId,p);
+  if(pinch&&ptr.size>=2){const t=two(),s=Math.min(3,Math.max(.2,pinch.v.s*t.d/pinch.d)),k=s/pinch.v.s;view={s,x:t.x-(pinch.x-pinch.v.x)*k,y:t.y-(pinch.y-pinch.v.y)*k};dirty=true;return}
+  if(!act||dead)return;
+  if(act.k==='wait'){if(Math.hypot(p.x-act.p.x,p.y-act.p.y)<MOVE)return;begin()}
+  const w=world(p);
+  if(act.k==='pan'){view.x=p.x-act.x;view.y=p.y-act.y}
+  else if(act.k==='move'){const q=by.get(act.e);q.x=grid(w.x+act.dx);q.y=grid(w.y+act.dy);say(act.fresh?'New node on the wire':'Moving '+T[q.t].n)}
+  else if(act.k==='wire'){act.p=w;const a=aim(act.from,w);act.to=a&&!a.no?a:null;say(act.to?'Release to connect to '+a.n:a?.no||'Not connected. Letting go drops it')}
+  dirty=true;
+});
+function tap(w){
+  const b=hitBody(w),t=hitPin(w,START),n=t&&by.get(t[0]);
+  if(b&&onFace(b,w)){
+    if(b.t==='switch'){b.on=b.on?0:1;say('Switch '+(b.on?'on':'off'))}else{b.until=tick+4;say('Button pressed')}
+    return;
+  }
+  if(b)sel={e:b.id};
+  else if(n)sel={e:n.id};
+  else{const h=hitWire(w,TOWIRE+3);sel=h?{w:h.id}:null}
+  say(!sel?'Nothing selected':sel.w?'Wire selected':T[by.get(sel.e).t].n+' selected. Drag to move it');ui();
+}
+function end(e){
+  if(!ptr.delete(e.pointerId))return;
+  if(e.type==='pointercancel')cancel();
+  else if(act&&!dead){
+    if(act.k==='wait'){const pressed=!!face;letGo();if(!pressed)tap(act.w)}
+    else if(act.k==='wire'){const o=act.to;
+      if(o){const s=snap(),t=o.t||[split(o.w,o).id,0];link(act.from,t);compile();keep(s);say('Connected')}else say('Wire dropped')}
+    else if(act.k==='move'){compile();keep(act.s)}
+  }
+  letGo();act=null;if(ptr.size<2)pinch=null;if(!ptr.size)dead=false;dirty=true;
+}
+c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
 for(const t of['touchstart','touchmove','touchend'])c.addEventListener(t,e=>e.preventDefault(),{passive:false});
 for(const t of['gesturestart','gesturechange','gestureend','contextmenu','selectstart','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
-document.addEventListener('selectionchange',()=>{const s=getSelection();if(s&&!s.isCollapsed){flag('text got selected');s.removeAllRanges()}});
-addEventListener('scroll',()=>{if(scrollX||scrollY){flag('page scrolled');scrollTo(0,0)}});
-window.visualViewport?.addEventListener('resize',()=>{if(Math.abs(visualViewport.scale-1)>.02)flag('page zoomed')});
-addEventListener('resize',draw);
-document.getElementById('reset').addEventListener('click',()=>{reset();say('Reset. Drag, hold, pinch or pull a wire.')});
-reset();
+
+/* ---------- drawing ---------- */
+let CW=0,CH=0;
+function path(k){g.beginPath();g.moveTo(k[0].x,k[0].y);g.bezierCurveTo(k[1].x,k[1].y,k[2].x,k[2].y,k[3].x,k[3].y)}
+const box=(x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,r)};
+function draw(){
+  const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+  if(CW!==W*d||CH!==H*d){CW=W*d;CH=H*d;c.width=CW;c.height=CH}
+  g.setTransform(d,0,0,d,0,0);g.fillStyle=COL.bg;g.fillRect(0,0,W,H);
+  const s=24*view.s*(view.s<.6?2:1);g.fillStyle=COL.grid;
+  if(s>12)for(let x=((view.x%s)+s)%s;x<W;x+=s)for(let y=((view.y%s)+s)%s;y<H;y+=s)g.fillRect(x-1,y-1,2,2);
+  g.translate(view.x,view.y);g.scale(view.s,view.s);g.lineCap='round';g.textBaseline='middle';
+  g.textAlign='left';g.fillStyle=COL.dim;labels.forEach(l=>{g.font='600 17px system-ui,sans-serif';g.fillText(l.n,l.x,l.y);g.font='14px system-ui,sans-serif';g.fillText(l.d,l.x,l.y+21)});
+  const dot=(q,r,v)=>{g.beginPath();g.arc(q.x,q.y,r,0,7);g.fillStyle=v?COL.on:COL.off;g.fill();g.lineWidth=2.5;g.strokeStyle=COL.ink;g.stroke()};
+  for(const w of wires){const k=curve(at(w.a),at(w.b));
+    if(sel?.w===w.id){path(k);g.lineWidth=11;g.strokeStyle=COL.sel;g.stroke()}
+    path(k);g.lineWidth=6.5;g.strokeStyle=COL.bg;g.stroke();path(k);g.lineWidth=3.5;g.strokeStyle=val(w.a)?COL.on:COL.off;g.stroke()}
+  g.textAlign='center';
+  for(const e of els){const D=T[e.t],x=e.x-D.w/2,y=e.y-D.h/2,on=sel?.e===e.id;
+    if(D.w){
+      g.lineWidth=3;g.strokeStyle=COL.block;for(const p of D.p){g.beginPath();g.moveTo(e.x,e.y+p[2]);g.lineTo(e.x+p[1],e.y+p[2]);g.stroke()}
+      const lit=e.t==='lamp'?nets[e.k[0]]:e.t==='switch'||e.t==='button'?0:e.o;
+      box(x,y,D.w,D.h,e.t==='lamp'?24:7);g.fillStyle=lit&&(e.t==='lamp'||e.t==='clock')?COL.on:e.t==='lamp'?'#3c5a52':COL.block;g.fill();
+      if(on){g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
+      g.fillStyle=COL.ink;
+      if(e.t==='switch'||e.t==='button'){
+        g.font='600 13px system-ui,sans-serif';g.fillText(D.n,e.x,e.y-20);
+        const o=e.t==='switch'?e.on:e.o;box(x+5,e.y-8,D.w-10,D.h/2+3,5);g.fillStyle=o?COL.on:'#3c5a52';g.fill();
+        g.fillStyle=o?COL.ink:'#fff';g.font='600 15px system-ui,sans-serif';g.fillText(e.t==='switch'?(o?'On':'Off'):'Press',e.x,e.y+10);
+      }else if(e.t!=='lamp'){g.font='600 '+(D.n.length>4?15:17)+'px system-ui,sans-serif';g.fillText(D.n,e.x,e.y+1)}
+      D.p.forEach((_,i)=>dot(at([e.id,i]),7,nets[e.k[i]]));
+    }else{if(on){g.beginPath();g.arc(e.x,e.y,14,0,7);g.fillStyle=COL.sel;g.fill()}dot(e,7.5,nets[e.k[0]])}
+  }
+  if(act?.k==='wire'){const a=at(act.from),o=act.to,b=o?(o.t?at(o.t):{x:o.x,y:o.y,d:0}):{...act.p,d:0},z=1/view.s;
+    path(curve(a,b));g.lineWidth=5;g.strokeStyle=o?COL.off:COL.drop;g.stroke();
+    // Big ring, so the target shows around a fingertip.
+    g.beginPath();g.arc(b.x,b.y,(o?34:9)*z,0,7);g.lineWidth=4*z;g.stroke()}
+}
+
+/* ---------- tests ---------- */
+let jumps=[];
+function loadTests(){
+  els=[];wires=[];labels=[];jumps=[];sel=null;by=new Map();let y=0;
+  const test=(n,d,h,f)=>{jumps.push({n,y});labels.push({n,d,x:12,y:y+12});f((t,x,dy)=>add(t,x,y+dy).id);y+=h};
+  const w=(a,i,b,j)=>link([a,i],[b,j]);
+  test('Output to output','Either switch turns the whole wire on',228,a=>{const s=a('switch',60,84),t=a('switch',60,168),l=a('lamp',312,120);w(s,0,t,0);w(t,0,l,0)});
+  test('Button into a gate output','Pressing it lights the lamp anyway',240,a=>{const n=a('and',84,84),b=a('button',60,180),l=a('lamp',312,84);w(n,2,l,0);w(b,0,n,2)});
+  test('Input to input','The second NOT is fed by the first input',228,a=>{const s=a('switch',60,84),n=a('not',204,84),m=a('not',204,168),l=a('lamp',336,84),k=a('lamp',336,168);w(s,0,n,0);w(n,0,m,0);w(n,1,l,0);w(m,1,k,0)});
+  test('Output back to its own input','Press once and it stays on',180,a=>{const b=a('button',60,96),o=a('or',204,96),l=a('lamp',336,96);w(b,0,o,0);w(o,2,o,1);w(o,2,l,0)});
+  test('Branching','One wire, three lamps, joined by nodes',264,a=>{const s=a('switch',60,144),n=a('node',192,144),l=a('lamp',312,72),k=a('lamp',312,144),m=a('lamp',312,216);w(s,0,n,0);w(n,0,l,0);w(n,0,k,0);w(n,0,m,0)});
+  test('Crossing wires','They cross without touching',228,a=>{const s=a('switch',60,84),t=a('switch',60,168),l=a('lamp',312,84),k=a('lamp',312,168);w(s,0,k,0);w(t,0,l,0)});
+  test('Nothing connected','Loose parts still run',156,a=>{a('not',72,84);a('nand',192,84);a('clock',300,84)});
+  test('Button on a wire already in use','Hold it to override the clock',240,a=>{const k=a('clock',60,84),b=a('button',60,168),n=a('not',204,84),l=a('lamp',336,84);w(k,0,n,0);w(b,0,n,0);w(n,1,l,0)});
+  test('Parts packed together','Practise lining up wires here',276,a=>{const s=a('switch',60,144);[72,120,168,216].forEach(q=>{a('not',204,q)});a('and',324,96);a('and',324,168);});
+  test('Memory latch','Top button sets it, bottom one clears it',264,a=>{const s=a('button',48,84),r=a('button',48,204),p=a('nor',192,96),q=a('nor',192,192),l=a('lamp',336,192);w(s,0,p,0);w(q,2,p,1);w(p,2,q,0);w(r,0,q,1);w(q,2,l,0)});
+  test('Adder','Adds three switches. Right lamps: sum, carry',420,a=>{const s=a('switch',48,84),t=a('switch',48,180),u=a('switch',48,300),x=a('xor',192,96),z=a('xor',336,120),n=a('and',336,216),m=a('and',192,324),o=a('or',480,240),l=a('lamp',480,120),k=a('lamp',600,240);w(s,0,x,0);w(t,0,x,1);w(x,2,z,0);w(u,0,z,1);w(x,2,n,0);w(u,0,n,1);w(s,0,m,0);w(t,0,m,1);w(n,2,o,0);w(m,2,o,1);w(z,2,l,0);w(o,2,k,0)});
+  jumps.push({n:'Empty space',y:y+60});
+  compile();settle();
+}
+function go(j){view={s:Math.min(1.4,c.clientWidth/390),x:0,y:0};view.y=14-j.y*view.s;dirty=true}
+function menu(){
+  const m=$('menu');m.replaceChildren();m.hidden=false;m.scrollTop=0;
+  const h=document.createElement('h2');h.textContent='Go to a test';m.append(h);
+  const b=(n,f,alt)=>{const q=document.createElement('button');q.textContent=n;if(alt)q.className='alt';q.onclick=()=>{m.hidden=true;f()};m.append(q)};
+  jumps.forEach(j=>b(j.n,()=>{go(j);say(j.n)}));
+  b('Put the tests back',()=>{const s=snap();loadTests();keep(s);go(jumps[0]);ui();say('Tests put back')},1);
+  b('Clear everything',()=>{const s=snap();els=[];wires=[];labels=[];sel=null;compile();keep(s);go({y:0});ui();say('Cleared. Undo brings it back')},1);
+  b('Close',()=>{},1);
+}
+
+/* ---------- buttons ---------- */
+for(const r of[['button','switch','clock','lamp','node','buffer'],['not','and','or','xor','nand','nor','xnor']]){
+  const d=document.createElement('div');d.className='row';
+  for(const t of r){const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;b.onclick=()=>{
+    const s=snap(),m=world({x:c.clientWidth/2,y:c.clientHeight/2});let x=grid(m.x),y=grid(m.y);
+    while(els.some(e=>Math.abs(e.x-x)<48&&Math.abs(e.y-y)<48))y+=SNAP*6;
+    const e=add(t,x,y);sel={e:e.id};compile();keep(s);ui();say(T[t].n+' added. Drag to move it');
+  };d.append(b)}
+  $('parts').append(d);
+}
+$('tests').onclick=menu;$('del').onclick=remove;
+$('speed').onclick=()=>{speed=(speed+1)%SPEEDS.length;$('speed').textContent=SPEEDS[speed][0];say('Speed: '+SPEEDS[speed][1]+' steps a second')};
+$('undo').onclick=()=>{if(undo.length){redo.push(snap());restore(undo.pop());say('Undone')}};
+$('redo').onclick=()=>{if(redo.length){undo.push(snap());restore(redo.pop());say('Redone')}};
+addEventListener('resize',()=>dirty=true);
+
+let last=performance.now(),owed=0;
+function frame(t){owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw()}requestAnimationFrame(frame)}
+loadTests();ui();go(jumps[0]);say('Build '+BUILD+'. Drag from a dot to pull a wire');requestAnimationFrame(frame);
+// Read-only look inside, for automated checks.
+window.sim={state:()=>({els:els.map(e=>({...e,v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:val(w.a)})),view:{...view},sel,jumps})};
 }
 </script></body></html>
