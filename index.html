@@ -35,7 +35,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <div id="menu" hidden></div>
 <script>
 {
-const BUILD=2,$=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
+const BUILD=3,$=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -118,8 +118,9 @@ const at=t=>{const e=by.get(t[0]),p=T[e.t].p[t[1]];return{x:e.x+p[1],y:e.y+p[2],
 function curve(a,b){const k=Math.min(48,Math.hypot(b.x-a.x,b.y-a.y)*.4),q=(m,o)=>m.d?{x:m.x+m.d*k,y:m.y}:{x:m.x+(o.x-m.x)*.33,y:m.y+(o.y-m.y)*.33};return[a,q(a,b),q(b,a),b]}
 function onCurve([a,p,q,b],t){const u=1-t,A=u*u*u,B=3*u*u*t,C=3*u*t*t,D=t*t*t;return{x:A*a.x+B*p.x+C*q.x+D*b.x,y:A*a.y+B*p.y+C*q.y+D*b.y}}
 function hitPin(p,r,not){let best=null,m=r/view.s;for(const e of els)T[e.t].p.forEach((_,i)=>{const t=[e.id,i];if(not&&same(t,not))return;const q=at(t),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<m){m=d;best=t}});return best}
-function hitWire(p,r){let best=null,m=r/view.s;for(const w of wires){const k=curve(at(w.a),at(w.b));let a=k[0];
-  for(let i=1;i<=20;i++){const b=onCurve(k,i/20),dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1))),x=a.x+dx*t,y=a.y+dy*t,d=Math.hypot(p.x-x,p.y-y);if(d<m){m=d;best={id:w.id,x,y,w}}a=b}}return best}
+function hitWires(p,r){const out=[];for(const w of wires){const k=curve(at(w.a),at(w.b));let a=k[0],best=null,m=r/view.s;
+  for(let i=1;i<=20;i++){const b=onCurve(k,i/20),dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1))),x=a.x+dx*t,y=a.y+dy*t,d=Math.hypot(p.x-x,p.y-y);if(d<m){m=d;best={id:w.id,x,y,w,d}}a=b}if(best)out.push(best)}return out.sort((a,b)=>a.d-b.d)}
+const hitWire=(p,r)=>hitWires(p,r)[0]||null;
 const hitBody=p=>els.findLast(e=>T[e.t].w&&Math.abs(p.x-e.x)<=T[e.t].w/2&&Math.abs(p.y-e.y)<=T[e.t].h/2);
 const onFace=(e,p)=>(e.t==='switch'||e.t==='button')&&p.y>e.y-10;
 const name=t=>{const e=by.get(t[0]);return(T[e.t].n+' '+T[e.t].p[t[1]][3]).trim()};
@@ -148,12 +149,14 @@ c.addEventListener('pointerdown',e=>{
   const b=hitBody(act.w);if(b?.t==='button'&&onFace(b,act.w))faceT=setTimeout(()=>{if(by.get(b.id)===b)push(b)},90);
 });
 function begin(){
+  cyc=null;
   const w=act.w,b=hitBody(w),picked=sel?.e&&by.get(sel.e);letGo();
   const near=picked&&T[picked.t].w===0&&Math.hypot(w.x-picked.x,w.y-picked.y)<START/view.s;
   if(picked&&(b===picked||near)){act={k:'move',e:picked.id,dx:picked.x-w.x,dy:picked.y-w.y,s:snap()};return}
-  const t=hitPin(w,START);
+  const own=sel?.w&&b&&hitWires(w,START).find(h=>h.id===sel.w);
+  const t=!own&&hitPin(w,START);
   if(t){act={k:'wire',from:t,p:w,to:null};return}
-  const h=!b&&hitWire(w,TOWIRE);
+  const h=own||!b&&hitWire(w,TOWIRE);
   if(h){const s=snap(),was=sel,n=split(h.id,h);sel=null;compile();act={k:'move',e:n.id,dx:0,dy:0,s,was,fresh:1};return}
   act={k:'pan',x:act.p.x-view.x,y:act.p.y-view.y};
 }
@@ -169,16 +172,27 @@ c.addEventListener('pointermove',e=>{
   else if(act.k==='wire'){act.p=w;const a=aim(act.from,w);act.to=a&&!a.no?a:null;say(act.to?'Release to connect to '+a.n:a?.no||'Not connected. Letting go drops it')}
   dirty=true;
 });
+let cyc=null;
+function layers(w){
+  const m=START/view.s,L=[],put=o=>{if(!L.some(q=>q.e===o.e&&q.w===o.w))L.push(o)};
+  els.filter(e=>T[e.t].w&&Math.abs(w.x-e.x)<=T[e.t].w/2&&Math.abs(w.y-e.y)<=T[e.t].h/2).reverse().forEach(e=>put({e:e.id}));
+  const near=hitPin(w,START);if(near)put({e:near[0]});
+  els.filter(e=>!T[e.t].w).map(e=>[Math.hypot(w.x-e.x,w.y-e.y),e]).filter(q=>q[0]<m).sort((a,b)=>a[0]-b[0]).forEach(q=>put({e:q[1].id}));
+  hitWires(w,L.length?START:TOWIRE+3).forEach(h=>put({w:h.id}));
+  return L;
+}
 function tap(w){
-  const b=hitBody(w),t=hitPin(w,START),n=t&&by.get(t[0]);
+  const b=hitBody(w);
   if(b&&onFace(b,w)){
     if(b.t==='switch'){b.on=b.on?0:1;say('Switch '+(b.on?'on':'off'))}else{b.until=tick+4;say('Button pressed')}
     return;
   }
-  if(b)sel={e:b.id};
-  else if(n)sel={e:n.id};
-  else{const h=hitWire(w,TOWIRE+3);sel=h?{w:h.id}:null}
-  say(!sel?'Nothing selected':sel.w?'Wire selected':T[by.get(sel.e).t].n+' selected. Drag to move it');ui();
+  // Each tap in the same spot goes one layer down; after the last one, nothing is selected.
+  const still=cyc&&Math.hypot(w.x-cyc.x,w.y-cyc.y)<START/view.s,L=layers(still?cyc:w),again=still&&cyc.sel===JSON.stringify(sel)&&cyc.ids===JSON.stringify(L);
+  const i=again?cyc.i+1:0;sel=L[i]||null;
+  cyc=L.length?{x:again?cyc.x:w.x,y:again?cyc.y:w.y,i:sel?i:-1,sel:JSON.stringify(sel),ids:JSON.stringify(L)}:null;
+  const more=L.length>1?' ('+(i+1)+' of '+L.length+' here)':'';
+  say(!sel?'Nothing selected':(sel.w?'Wire':T[by.get(sel.e).t].n)+' selected'+more);ui();
 }
 function end(e){
   if(!ptr.delete(e.pointerId))return;
@@ -208,9 +222,10 @@ function draw(){
   g.translate(view.x,view.y);g.scale(view.s,view.s);g.lineCap='round';g.textBaseline='middle';
   g.textAlign='left';g.fillStyle=COL.dim;labels.forEach(l=>{g.font='600 17px system-ui,sans-serif';g.fillText(l.n,l.x,l.y);g.font='14px system-ui,sans-serif';g.fillText(l.d,l.x,l.y+21)});
   const dot=(q,r,v)=>{g.beginPath();g.arc(q.x,q.y,r,0,7);g.fillStyle=v?COL.on:COL.off;g.fill();g.lineWidth=2.5;g.strokeStyle=COL.ink;g.stroke()};
-  for(const w of wires){const k=curve(at(w.a),at(w.b));
+  const wire=w=>{const k=curve(at(w.a),at(w.b));
     if(sel?.w===w.id){path(k);g.lineWidth=11;g.strokeStyle=COL.sel;g.stroke()}
-    path(k);g.lineWidth=6.5;g.strokeStyle=COL.bg;g.stroke();path(k);g.lineWidth=3.5;g.strokeStyle=val(w.a)?COL.on:COL.off;g.stroke()}
+    path(k);g.lineWidth=6.5;g.strokeStyle=COL.bg;g.stroke();path(k);g.lineWidth=3.5;g.strokeStyle=val(w.a)?COL.on:COL.off;g.stroke()};
+  wires.forEach(wire);
   g.textAlign='center';
   for(const e of els){const D=T[e.t],x=e.x-D.w/2,y=e.y-D.h/2,on=sel?.e===e.id;
     if(D.w){
@@ -227,6 +242,7 @@ function draw(){
       D.p.forEach((_,i)=>dot(at([e.id,i]),7,nets[e.k[i]]));
     }else{if(on){g.beginPath();g.arc(e.x,e.y,14,0,7);g.fillStyle=COL.sel;g.fill()}dot(e,7.5,nets[e.k[0]])}
   }
+  if(sel?.w)wire(wires.find(w=>w.id===sel.w));
   if(act?.k==='wire'){const a=at(act.from),o=act.to,b=o?(o.t?at(o.t):{x:o.x,y:o.y,d:0}):{...act.p,d:0},z=1/view.s;
     path(curve(a,b));g.lineWidth=5;g.strokeStyle=o?COL.off:COL.drop;g.stroke();
     // Big ring, so the target shows around a fingertip.
