@@ -27,6 +27,11 @@ button:focus-visible{outline:2px solid #5cc8ff}
 #speedbox.paused{background:#5cc8ff;color:#10231f}#speedbox.paused small{color:#10231f}
 #speedbox:focus-within{outline:2px solid #5cc8ff}
 #speed{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;color:#e9f5ef;background:#1b3a33;touch-action:manipulation}
+#info{position:absolute;left:8px;right:8px;max-width:440px;margin:auto;background:#1b3a33;border:2px solid #5cc8ff;border-radius:10px;padding:14px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#info[hidden]{display:none}#info h2{font-size:20px;line-height:36px;margin:0}#info p{margin:4px 0 0;font-size:16px}
+#info canvas{margin-top:12px;border-radius:6px}#info #ifoot{margin-top:10px;font-size:14px;color:#b9d3ca}
+#iclose{float:right;width:72px;margin:-4px -4px 0 8px}
+#parts button.open{background:#5cc8ff;color:#10231f}
 #menu{position:absolute;inset:0;background:#10231f;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 #menu *{touch-action:pan-y}
 #menu[hidden]{display:none}
@@ -38,10 +43,11 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <button id="tests">Tests</button><label id="speedbox"><small>Speed</small><span id="speedname">Normal</span><select id="speed" aria-label="Speed"></select></label><button id="undo">Undo</button><button id="redo">Redo</button><button id="del">Delete</button></div></div>
 <canvas id="c" aria-label="Circuit"></canvas>
 <div id="parts"></div>
+<div id="info" role="dialog" aria-labelledby="iname" hidden><button id="iclose">Close</button><h2 id="iname"></h2><p id="itext"></p><canvas id="idraw" role="img"></canvas><p id="ifoot">To add one, drag it up from its button.</p></div>
 <div id="menu" hidden></div>
 <script>
 {
-const BUILD=6,$=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
+const BUILD=7,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -149,6 +155,7 @@ function push(e){face=e;e.held=true;e.until=tick+3}
 c.addEventListener('pointerdown',e=>{
   try{c.setPointerCapture(e.pointerId)}catch{}
   const p=pos(e);ptr.set(e.pointerId,p);
+  if(!$('info').hidden){info();if(ptr.size===1)dead=true;return}
   if(ptr.size===2){cancel();dead=true;pinch={...two(),v:{...view}};return}
   if(ptr.size>2||dead)return;
   act={k:'wait',p,w:world(p)};
@@ -168,7 +175,7 @@ function begin(){
   act={k:'pan',x:act.p.x-view.x,y:act.p.y-view.y};
 }
 const grid=v=>Math.round(v/SNAP)*SNAP;
-c.addEventListener('pointermove',e=>{
+function moved(e){
   if(!ptr.has(e.pointerId))return;const p=pos(e);ptr.set(e.pointerId,p);
   if(pinch&&ptr.size>=2){const t=two(),s=Math.min(3,Math.max(.2,pinch.v.s*t.d/pinch.d)),k=s/pinch.v.s;view={s,x:t.x-(pinch.x-pinch.v.x)*k,y:t.y-(pinch.y-pinch.v.y)*k};dirty=true;return}
   if(!act||dead)return;
@@ -178,7 +185,8 @@ c.addEventListener('pointermove',e=>{
   else if(act.k==='move'){const q=by.get(act.e);q.x=grid(w.x+act.dx);q.y=grid(w.y+act.dy);say(act.fresh?'New node on the wire':'Moving '+T[q.t].n)}
   else if(act.k==='wire'){act.p=w;const a=aim(act.from,w);act.to=a&&!a.no?a:null;say(act.to?'Release to connect to '+a.n:a?.no||'Not connected. Letting go drops it')}
   dirty=true;
-});
+}
+c.addEventListener('pointermove',moved);
 let cyc=null;
 function layers(w){
   const m=START/view.s,L=[],put=o=>{if(!L.some(q=>q.e===o.e&&q.w===o.w))L.push(o)};
@@ -250,6 +258,20 @@ function drawSwitch(x,y,a){
   disc(k,y+2.5,12.5,'rgba(0,0,0,.4)');disc(k,y,12.5,shade(y-12,y+12,'#ffffff','#c3d2cb'));
   g.strokeStyle='#93a89f';g.lineWidth=2;for(const q of[-4,0,4])g.beginPath(),g.moveTo(k+q,y-4.5),g.lineTo(k+q,y+4.5),g.stroke();
 }
+const dot=(q,r,v)=>{g.beginPath();g.arc(q.x,q.y,r,0,7);g.fillStyle=v?COL.on:COL.off;g.fill();g.lineWidth=2.5;g.strokeStyle=COL.ink;g.stroke()};
+function part(e,v,on){const D=T[e.t],x=e.x-D.w/2,y=e.y-D.h/2;g.textAlign='center';g.textBaseline='middle';
+    if(D.w){
+      g.lineWidth=3;g.strokeStyle=COL.block;for(const p of D.p){g.beginPath();g.moveTo(e.x,e.y+p[2]);g.lineTo(e.x+p[1],e.y+p[2]);g.stroke()}
+      const lit=e.t==='lamp'?v(0):e.t==='switch'||e.t==='button'?0:e.o;
+      box(x,y,D.w,D.h,e.t==='lamp'?24:7);g.fillStyle=lit&&(e.t==='lamp'||e.t==='clock')?COL.on:e.t==='lamp'?'#3c5a52':COL.block;g.fill();
+      if(on){g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
+      g.fillStyle=COL.ink;
+      if(e.t==='switch'||e.t==='button'){(e.t==='switch'?drawSwitch:drawButton)(e.x,e.y,e.a??want(e));
+        if(on){box(x,y,D.w,D.h,7);g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
+      }else if(e.t!=='lamp'){g.font='600 '+(D.n.length>4?15:17)+'px system-ui,sans-serif';g.fillText(D.n,e.x,e.y+1)}
+      D.p.forEach((_,i)=>dot({x:e.x+_[1],y:e.y+_[2]},7,v(i)));
+    }else{if(on){g.beginPath();g.arc(e.x,e.y,14,0,7);g.fillStyle=COL.sel;g.fill()}dot(e,7.5,v(0))}
+  }
 function draw(){
   const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
   if(CW!==W*d||CH!==H*d){CW=W*d;CH=H*d;c.width=CW;c.height=CH}
@@ -258,25 +280,12 @@ function draw(){
   if(s>12)for(let x=((view.x%s)+s)%s;x<W;x+=s)for(let y=((view.y%s)+s)%s;y<H;y+=s)g.fillRect(x-1,y-1,2,2);
   g.translate(view.x,view.y);g.scale(view.s,view.s);g.lineCap='round';g.textBaseline='middle';
   g.textAlign='left';g.fillStyle=COL.dim;labels.forEach(l=>{g.font='600 17px system-ui,sans-serif';g.fillText(l.n,l.x,l.y);g.font='14px system-ui,sans-serif';g.fillText(l.d,l.x,l.y+21)});
-  const dot=(q,r,v)=>{g.beginPath();g.arc(q.x,q.y,r,0,7);g.fillStyle=v?COL.on:COL.off;g.fill();g.lineWidth=2.5;g.strokeStyle=COL.ink;g.stroke()};
   const wire=w=>{const k=curve(at(w.a),at(w.b));
     if(sel?.w===w.id){path(k);g.lineWidth=11;g.strokeStyle=COL.sel;g.stroke()}
     path(k);g.lineWidth=6.5;g.strokeStyle=COL.bg;g.stroke();path(k);g.lineWidth=3.5;g.strokeStyle=val(w.a)?COL.on:COL.off;g.stroke()};
   wires.forEach(wire);
   g.textAlign='center';
-  for(const e of els){const D=T[e.t],x=e.x-D.w/2,y=e.y-D.h/2,on=sel?.e===e.id;
-    if(D.w){
-      g.lineWidth=3;g.strokeStyle=COL.block;for(const p of D.p){g.beginPath();g.moveTo(e.x,e.y+p[2]);g.lineTo(e.x+p[1],e.y+p[2]);g.stroke()}
-      const lit=e.t==='lamp'?nets[e.k[0]]:e.t==='switch'||e.t==='button'?0:e.o;
-      box(x,y,D.w,D.h,e.t==='lamp'?24:7);g.fillStyle=lit&&(e.t==='lamp'||e.t==='clock')?COL.on:e.t==='lamp'?'#3c5a52':COL.block;g.fill();
-      if(on){g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
-      g.fillStyle=COL.ink;
-      if(e.t==='switch'||e.t==='button'){(e.t==='switch'?drawSwitch:drawButton)(e.x,e.y,e.a??want(e));
-        if(on){box(x,y,D.w,D.h,7);g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
-      }else if(e.t!=='lamp'){g.font='600 '+(D.n.length>4?15:17)+'px system-ui,sans-serif';g.fillText(D.n,e.x,e.y+1)}
-      D.p.forEach((_,i)=>dot(at([e.id,i]),7,nets[e.k[i]]));
-    }else{if(on){g.beginPath();g.arc(e.x,e.y,14,0,7);g.fillStyle=COL.sel;g.fill()}dot(e,7.5,nets[e.k[0]])}
-  }
+  for(const e of els)part(e,i=>nets[e.k[i]],sel?.e===e.id);
   if(sel?.w)wire(wires.find(w=>w.id===sel.w));
   if(act?.k==='wire'){const a=at(act.from),o=act.to,b=o?(o.t?at(o.t):{x:o.x,y:o.y,d:0}):{...act.p,d:0},z=1/view.s;
     path(curve(a,b));g.lineWidth=5;g.strokeStyle=o?COL.off:COL.drop;g.stroke();
@@ -315,13 +324,96 @@ function menu(){
   b('Close',()=>{},1);
 }
 
+/* ---------- part buttons: drag to add, tap to look up ---------- */
+let grab=null;
+function grabbable(b,t){
+  b.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+  b.addEventListener('pointerdown',e=>{if(grab)return;try{b.setPointerCapture(e.pointerId)}catch{}grab={id:e.pointerId,x:e.clientX,y:e.clientY}});
+  b.addEventListener('pointermove',e=>{
+    if(grab?.id!==e.pointerId)return;
+    if(!grab.live){
+      if(!grab.far&&Math.hypot(e.clientX-grab.x,e.clientY-grab.y)>=MOVE){grab.far=1;info();say('Drag the '+T[t].n+' up onto the canvas')}
+      if(!grab.far||ptr.size||!offPanel(e))return;
+      // Off the panel: from here on it is an ordinary drag of a selected part.
+      grab.live=1;cyc=null;const s=snap(),was=sel,w=world(pos(e)),q=add(t,grid(w.x),grid(w.y));sel={e:q.id};compile();ui();
+      ptr.set(e.pointerId,pos(e));act={k:'move',e:q.id,dx:0,dy:0,s,was};
+    }
+    moved(e);if(act&&!dead)say(offPanel(e)?'Placing '+T[t].n:'Let go here to cancel');
+  });
+  const up=e=>{
+    if(grab?.id!==e.pointerId)return;const q=grab;grab=null;
+    if(!q.live){if(!q.far&&e.type==='pointerup')info(t);return}
+    const mine=act&&!dead;
+    if(mine&&!offPanel(e)){cancel();say('Cancelled')}else if(mine)say(T[t].n+' added');
+    end(e);
+  };
+  b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
+  b.addEventListener('click',e=>{if(!e.detail)info(t)});
+}
+const offPanel=e=>e.clientY<$('parts').getBoundingClientRect().top;
+
+const LATE=' It answers one step after its inputs change.',LOOSE=' An input with nothing on it counts as off.';
+const ABOUT={
+  button:'On only while you hold it down. A quick tap still sends a short pulse.',
+  switch:'Tap it to turn it on, and it stays on until you tap it again.',
+  clock:'Turns itself on and off forever: 15 steps on, then 15 steps off. At Normal speed that is half a second each.',
+  lamp:'Lights up when its wire is on. It only shows the wire and never changes it.',
+  node:'A point where wires join. Everything on it is one wire, so if any part of it is on, all of it is on. Use it to branch or bend a wire.',
+  buffer:'Copies its input to its output, one step later. It only goes one way, so turning on the output side does not turn on the input side.',
+  not:'Gives the opposite of its input, so it is on when nothing is connected.'+LATE,
+  and:'On only when both inputs are on.'+LOOSE+LATE,
+  or:'On when either input is on, or both.'+LATE,
+  xor:'On when the two inputs are different.'+LOOSE+LATE,
+  nand:'The opposite of AND: off only when both inputs are on.'+LOOSE+LATE,
+  nor:'The opposite of OR: on only when both inputs are off.'+LOOSE+LATE,
+  xnor:'The opposite of XOR: on when the two inputs match.'+LOOSE+LATE
+};
+const word=v=>v?'on':'off';
+function cases(t){
+  const f=T[t].f;
+  if(t==='buffer')return[0,1].map(a=>[{v:[a,a],o:a},'in '+word(a),'out '+word(a)]).concat([[{v:[0,1],o:0},'out turned on','in stays off']]);
+  if(t==='not')return[0,1].map(a=>[{v:[a,1-a],o:1-a},'in '+word(a),'out '+word(1-a)]);
+  if(f)return[[0,0],[0,1],[1,0],[1,1]].map(([a,b])=>[{v:[a,b,f(a,b)],o:f(a,b)},word(a)+', '+word(b),'gives '+word(f(a,b))]);
+  if(t==='button')return[[{v:[0],o:0,a:0},'let go','off'],[{v:[1],o:1,a:1},'held down','on']];
+  if(t==='switch')return[[{v:[0],on:0,a:0},'tapped off','stays off'],[{v:[1],on:1,a:1},'tapped on','stays on']];
+  if(t==='lamp')return[[{v:[0]},'wire off','dark'],[{v:[1]},'wire on','lit']];
+  return[[{v:[0]},'nothing on','all off'],[{v:[1]},'any one on','all on']];
+}
+function info(t){
+  const m=$('info'),shut=!t||m.dataset.t===t&&!m.hidden;
+  document.querySelectorAll('#parts button').forEach(b=>b.classList.toggle('open',!shut&&b.dataset.part===t));
+  m.hidden=shut;if(shut)return;
+  m.dataset.t=t;$('iname').textContent=T[t].n;$('itext').textContent=ABOUT[t];
+  m.style.bottom=$('parts').offsetHeight+8+'px';picture(t);
+}
+function picture(t){
+  const k=$('idraw'),d=devicePixelRatio||1,W=k.parentNode.clientWidth-28,H=132,old=g;
+  k.style.height=H+'px';k.width=W*d;k.height=H*d;g=k.getContext('2d');g.scale(d,d);g.fillStyle=COL.bg;g.fillRect(0,0,W,H);
+  g.lineCap='round';g.textAlign='center';g.textBaseline='middle';
+  const text=(q,x,y,c)=>{g.fillStyle=c;g.font='14px system-ui,sans-serif';g.textAlign='center';g.fillText(q,x,y)};
+  if(t==='clock'){
+    const L=16,w=(W-L*2)/4;
+    for(let i=0;i<4;i++){const v=i&1,x=L+i*w,y=v?34:78;
+      if(i){g.beginPath();g.moveTo(x,34);g.lineTo(x,78);g.lineWidth=2;g.strokeStyle=COL.dim;g.stroke()}
+      g.beginPath();g.moveTo(x,y);g.lineTo(x+w,y);g.lineWidth=5;g.strokeStyle=v?COL.on:COL.off;g.stroke();
+      text(word(v),x+w/2,y-14,COL.block);text('15 steps',x+w/2,112,COL.dim)}
+    k.setAttribute('aria-label','A line going off, on, off, on, 15 steps each');
+  }else{
+    const C=cases(t),w=W/C.length,z=Math.min(1.1,(w-8)/108);
+    C.forEach(([q,a,b],i)=>{const x=w*(i+.5);g.save();g.translate(x,46);g.scale(z,z);
+      if(t==='node')for(const[p,o]of[[-60,0],[60,-30],[60,0],[60,30]]){g.beginPath();g.moveTo(0,0);g.lineTo(p,o);g.lineWidth=3.5;g.strokeStyle=q.v[0]?COL.on:COL.off;g.stroke()}
+      const D=T[t],mid=t==='lamp'?7:D.p.length===1&&D.w?-10:0;part({t,x:mid,y:0,...q},n=>q.v[n]);g.restore();
+      text(a,x,98,COL.dim);text(b,x,117,COL.block)});
+    k.setAttribute('aria-label',C.map(q=>q[1]+': '+q[2]).join('. '));
+  }
+  g=old;
+}
+$('iclose').onclick=()=>info();
+
 /* ---------- buttons ---------- */
 for(const r of[['button','switch','clock','lamp','node','buffer'],['not','and','or','xor','nand','nor','xnor']]){
   const d=document.createElement('div');d.className='row';
-  for(const t of r){const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;b.onclick=()=>{
-    const s=snap(),m=world({x:c.clientWidth/2,y:c.clientHeight/2});
-    const e=add(t,grid(m.x),grid(m.y));sel={e:e.id};compile();keep(s);ui();say(T[t].n+' added. Drag to move it');
-  };d.append(b)}
+  for(const t of r){const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);d.append(b)}
   $('parts').append(d);
 }
 $('tests').onclick=menu;$('del').onclick=remove;
@@ -333,7 +425,7 @@ addEventListener('resize',()=>dirty=true);
 
 let last=performance.now(),owed=0;
 function frame(t){animate((t-last)/1000);owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw()}requestAnimationFrame(frame)}
-loadTests();ui();go(jumps[0]);say('Build '+BUILD+'. Drag from a dot to pull a wire');requestAnimationFrame(frame);
+loadTests();ui();go(jumps[0]);say('Build '+BUILD+'. Drag parts up, tap one to look it up');requestAnimationFrame(frame);
 // Read-only look inside, for automated checks.
 window.sim={state:()=>({els:els.map(e=>({...e,v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:val(w.a)})),view:{...view},sel,jumps})};
 }
