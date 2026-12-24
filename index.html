@@ -35,7 +35,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <div id="menu" hidden></div>
 <script>
 {
-const BUILD=4,$=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
+const BUILD=5,$=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -152,7 +152,8 @@ function begin(){
   cyc=null;
   const w=act.w,b=hitBody(w),picked=sel?.e&&by.get(sel.e);letGo();
   const near=picked&&T[picked.t].w===0&&Math.hypot(w.x-picked.x,w.y-picked.y)<START/view.s;
-  if(picked&&(b===picked||near)){act={k:'move',e:picked.id,dx:picked.x-w.x,dy:picked.y-w.y,s:snap()};return}
+  const inside=picked&&Math.abs(w.x-picked.x)<=T[picked.t].w/2&&Math.abs(w.y-picked.y)<=T[picked.t].h/2;
+  if(picked&&(inside||near)){act={k:'move',e:picked.id,dx:picked.x-w.x,dy:picked.y-w.y,s:snap()};return}
   const own=sel?.w&&b&&hitWires(w,START).find(h=>h.id===sel.w);
   const t=!own&&hitPin(w,START);
   if(t){act={k:'wire',from:t,p:w,to:null};return}
@@ -312,9 +313,8 @@ function menu(){
 for(const r of[['button','switch','clock','lamp','node','buffer'],['not','and','or','xor','nand','nor','xnor']]){
   const d=document.createElement('div');d.className='row';
   for(const t of r){const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;b.onclick=()=>{
-    const s=snap(),m=world({x:c.clientWidth/2,y:c.clientHeight/2});let x=grid(m.x),y=grid(m.y);
-    while(els.some(e=>Math.abs(e.x-x)<48&&Math.abs(e.y-y)<72))y+=SNAP*7;
-    const e=add(t,x,y);sel={e:e.id};compile();keep(s);ui();say(T[t].n+' added. Drag to move it');
+    const s=snap(),m=world({x:c.clientWidth/2,y:c.clientHeight/2});
+    const e=add(t,grid(m.x),grid(m.y));sel={e:e.id};compile();keep(s);ui();say(T[t].n+' added. Drag to move it');
   };d.append(b)}
   $('parts').append(d);
 }
