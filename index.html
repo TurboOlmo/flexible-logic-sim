@@ -24,7 +24,9 @@ button:focus-visible{outline:2px solid #5cc8ff}
 .two{flex:1.25;font:600 13px/16px system-ui,sans-serif;white-space:nowrap}.two small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}
 #fname{display:inline-block;vertical-align:top;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 #file::after{content:"";display:inline-block;margin:6px 0 0 5px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0;vertical-align:top}
-#tool{position:absolute;left:50%;transform:translateX(-50%);width:120px;background:#5cc8ff;color:#10231f;box-shadow:0 4px 14px rgba(0,0,0,.45)}#tool[hidden],#irm[hidden]{display:none}
+#tool{position:absolute;left:0;right:0;width:290px;margin:auto;display:flex;gap:8px;padding:6px;border-radius:10px;background:#1b3a33;border:2px solid #5cc8ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#io{flex:2;display:flex;border-radius:6px;background:#10231f}#io button{background:none;color:#b9d3ca}#io button.is{background:#5cc8ff;color:#10231f}
+#tool[hidden],#irm[hidden]{display:none}
 #ics{overflow-x:auto;touch-action:pan-x}#ics button{flex:0 0 auto;min-width:64px;max-width:150px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#0a1512;border:2px solid #9fbdb3;touch-action:pan-x}#ics button.open{border-color:#5cc8ff}
 #irm{width:100%;margin-top:10px}#drop button:disabled{opacity:.35}
 #shade{position:absolute;inset:0;background:rgba(0,0,0,.35)}#shade[hidden],#drop[hidden],#ask[hidden]{display:none}
@@ -41,7 +43,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 #speedbox:focus-within{outline:2px solid #5cc8ff}
 #speed{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;color:#e9f5ef;background:#1b3a33;touch-action:manipulation}
 #info{position:absolute;left:8px;right:8px;max-width:440px;margin:auto;background:#1b3a33;border:2px solid #5cc8ff;border-radius:10px;padding:14px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
-#info[hidden]{display:none}#info h2{font-size:20px;line-height:36px;margin:0}#info p{margin:4px 0 0;font-size:16px}
+#info[hidden]{display:none}#info{max-height:calc(100% - 190px - env(safe-area-inset-top));overflow-y:auto;touch-action:pan-y}#info *{touch-action:pan-y}#info h2{font-size:20px;line-height:36px;margin:0}#info p{margin:4px 0 0;font-size:16px;white-space:pre-line}
 #info canvas{margin-top:12px;border-radius:6px}#info #ifoot{margin-top:10px;font-size:14px;color:#b9d3ca}
 #iclose{float:right;width:72px;margin:-4px -4px 0 8px}
 #parts button.open{background:#5cc8ff;color:#10231f}
@@ -58,7 +60,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <canvas id="c" aria-label="Circuit"></canvas>
 <div id="parts"></div>
 <div id="info" role="dialog" aria-labelledby="iname" hidden><button id="iclose">Close</button><h2 id="iname"></h2><p id="itext"></p><canvas id="idraw" role="img"></canvas><p id="ifoot">To add one, drag it up from its button.</p><button id="irm" hidden>Remove from this circuit</button></div>
-<button id="tool" hidden>Rename pin</button>
+<div id="tool" hidden><button id="ren">Rename</button><div id="io" role="group" aria-label="Pin direction"><button data-io="in">Input</button><button data-io="out">Output</button></div></div>
 <div id="menu" hidden></div>
 <div id="shade" hidden></div>
 <div id="drop" hidden></div>
@@ -66,7 +68,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <input id="pick" type="file" hidden>
 <script>
 {
-const BUILD=10,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
+const BUILD=11,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -76,7 +78,7 @@ const T={
   clock:{n:'Clock',w:64,h:44,p:[['out',46,0,'wire']]},
   lamp:{n:'Lamp',w:48,h:48,p:[['in',-38,0,'wire']]},
   node:{n:'Node',w:0,h:0,p:[['node',0,0,'']]},
-  pin:{n:'Pin',w:64,h:56,p:[['pin',-46,0,''],['pin',46,0,'']]},
+  pin:{n:'Pin',w:64,h:56,p:[['pin',46,0,'']]},
   buffer:{n:'Buffer',w:64,h:44,p:ONE,f:a=>a},
   not:{n:'NOT',w:64,h:44,p:ONE,f:a=>1-a},
   and:{n:'AND',w:64,h:60,p:TWO,f:(a,b)=>a&b},
@@ -87,7 +89,9 @@ const T={
   xnor:{n:'XNOR',w:64,h:60,p:TWO,f:(a,b)=>1-(a^b)}
 };
 // An IC gets its size and legs from the circuit inside it.
-const kind=e=>e.t==='ic'?e.def.shape:T[e.t];
+// An output pin is the same part with its leg on the left.
+const OUT={...T.pin,p:[['pin',-46,0,'']]};
+const kind=e=>e.t==='ic'?e.def.shape:e.t==='pin'&&e.io==='out'?OUT:T[e.t];
 const label=e=>e.t==='pin'?'Pin '+e.n:kind(e).n;
 const SPEEDS=[['Paused',0],['Very slow',1],['Slow',4],['Normal',30],['Fast',600]];
 let els=[],wires=[],labels=[],nextId=1,sel=null,view={x:0,y:0,s:1},dirty=true,speed=3,tick=0;
@@ -101,7 +105,7 @@ function compile(){
   // ICs are opened up here, so what is inside runs exactly like parts on the canvas.
   const lay=(list,top)=>{for(const e of list){
     e.k=kind(e).p.map(pin);all.push(e);
-    if(e.t==='pin'){join(e.k[0],e.k[1]);if(!top)e.o=0}
+    if(e.t==='pin'&&!top)e.o=0;
     if(e.in){lay(e.in,false);for(const w of e.def.wires)join(e.in[w.a[0]].k[w.a[1]],e.in[w.b[0]].k[w.b[1]]);e.def.pins.forEach((p,i)=>join(e.k[i],e.in[p.i].k[0]))}
     else if(T[e.t].f||e.t==='clock'||e.t==='switch'||e.t==='button'||e.t==='pin'&&top)leaves.push(e);
   }};
@@ -133,8 +137,8 @@ function settle(){for(let i=0;i<60;i++){let ch=false;for(const e of leaves){cons
 
 /* ---------- editing ---------- */
 const bits=l=>l.map(q=>q.in?bits(q.in):(q.o?1:0)+(q.on?2:0)).join('');
-const plain=e=>({id:e.id,t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0,...e.t==='pin'&&{n:e.n,u:e.u},...e.in&&{d:e.def.id,s:bits(e.in)}});
-const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y,e.n,e.def?.rev]),wires.map(w=>[w.a,w.b]),labels,[...defs.values()].map(d=>d.rev)]);
+const plain=e=>({id:e.id,t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0,...e.t==='pin'&&{n:e.n,u:e.u,io:e.io},...e.in&&{d:e.def.id,s:bits(e.in)}});
+const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y,e.n,e.io,e.def?.rev]),wires.map(w=>[w.a,w.b]),labels,[...defs.values()].map(d=>d.rev)]);
 const snap=()=>({j:JSON.stringify({els:els.map(plain),wires,labels}),h:shape(),defs:[...defs.values()]});
 function restore(s){
   const d=JSON.parse(s.j);defs=new Map(s.defs.map(q=>[q.id,q]));
@@ -144,8 +148,10 @@ function restore(s){
 const alive=s=>s.w?wires.some(w=>w.id===s.w):by.has(s.e);
 function keep(s){if(s.h===shape())return;undo.push(s);if(undo.length>200)undo.shift();redo=[];ui()}
 function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('del').disabled=!sel;dirty=true;title();icRow();
-  const p=sel?.e&&by.get(sel.e);$('tool').hidden=p?.t!=='pin';$('tool').style.bottom=$('parts').offsetHeight+12+'px';soon()}
-const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid()}else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
+  const p=sel?.e&&by.get(sel.e);$('tool').hidden=p?.t!=='pin';document.querySelectorAll('#io button').forEach(b=>{const y=b.dataset.io===p?.io;b.classList.toggle('is',y);b.setAttribute('aria-pressed',y)});if(p){ // Keep the bar on the other half of the screen from the pin.
+    const low=p.y*view.s+view.y>c.clientHeight/2;$('tool').style.top=low?$('top').offsetHeight+8+'px':'auto';$('tool').style.bottom=low?'auto':$('parts').offsetHeight+8+'px'}
+  soon()}
+const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid();e.io='in'}else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
 const link=(a,b)=>{const w={id:nextId++,a,b};wires.push(w);return w};
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const linked=(a,b)=>wires.some(w=>same(w.a,a)&&same(w.b,b)||same(w.a,b)&&same(w.b,a));
@@ -220,7 +226,7 @@ function moved(e){
   if(act.k==='wait'){if(Math.hypot(p.x-act.p.x,p.y-act.p.y)<MOVE)return;begin()}
   const w=world(p);
   if(act.k==='pan'){view.x=p.x-act.x;view.y=p.y-act.y}
-  else if(act.k==='move'){const q=by.get(act.e);q.x=grid(w.x+act.dx);q.y=grid(w.y+act.dy);say(act.fresh?'New node on the wire':'Moving '+label(q))}
+  else if(act.k==='move'){const q=by.get(act.e);q.x=grid(w.x+act.dx);q.y=grid(w.y+act.dy);say(act.fresh?'New node on the wire':q.t==='pin'?label(q)+': '+place(q):'Moving '+label(q))}
   else if(act.k==='wire'){act.p=w;const a=aim(act.from,w);act.to=a&&!a.no?a:null;say(act.to?'Release to connect to '+a.n:a?.no||'Not connected. Letting go drops it')}
   dirty=true;
 }
@@ -245,7 +251,7 @@ function tap(w){
   const i=again?cyc.i+1:0;sel=L[i]||null;
   cyc=L.length?{x:again?cyc.x:w.x,y:again?cyc.y:w.y,i:sel?i:-1,sel:JSON.stringify(sel),ids:JSON.stringify(L)}:null;
   const more=L.length>1?' ('+(i+1)+' of '+L.length+' here)':'';
-  say(!sel?'Nothing selected':(sel.w?'Wire':label(by.get(sel.e)))+' selected'+more);ui();
+  say(!sel?'Nothing selected':(sel.w?'Wire':by.get(sel.e).t==='pin'&&!more?label(by.get(sel.e))+': '+place(by.get(sel.e)):label(by.get(sel.e))+' selected')+(sel.w?' selected':'')+more);ui();
 }
 function end(e){
   if(!ptr.delete(e.pointerId))return;
@@ -378,6 +384,7 @@ addEventListener('pagehide',keepWork);document.addEventListener('visibilitychang
 
 // Read a circuit from storage or a file, skipping anything that is not a known part or a real wire.
 function unpack(d){
+  d=modern(d);
   if(!d||!Array.isArray(d.els)||!Array.isArray(d.wires))return false;
   const ok=Number.isFinite,ids=new Map(),E=[],W=[],D=new Map();
   for(const q of Array.isArray(d.ics)?d.ics:[]){const k=q&&makeDef(String(q.name),q.doc,nextDef++);if(k)D.set(q.id,k)}
@@ -398,12 +405,22 @@ const freeName=()=>{for(let i=0;;i++){const n=i<26?String.fromCharCode(65+i):'P'
 const valid=(e,D)=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&(e.t==='ic'?D.has(e.d):Object.hasOwn(T,e.t));
 function bare(e,D){
   const q={t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0};
-  if(e.t==='pin'){q.n=String(e.n||'Pin').slice(0,12);q.u=String(e.u||uid())}
+  if(e.t==='pin'){q.n=String(e.n||'Pin').slice(0,12);q.u=String(e.u||uid());q.io=e.io==='out'?'out':'in'}
   if(e.t==='ic'){q.def=D.get(e.d);q.in=copy(q.def.els);
     if(typeof e.s==='string'&&e.s.length===q.def.size){let i=0;const put=l=>l.forEach(p=>{if(p.in)put(p.in);else{const v=+e.s[i++]||0;p.o=v&1;p.on=v>>1&1}});put(q.in)}}
   return q;
 }
+const higher=(a,b)=>a.y-b.y||a.x-b.x;
+const place=e=>{const l=els.filter(q=>q.t==='pin'&&q.io===e.io).sort(higher);return(e.io==='in'?'input ':'output ')+(l.indexOf(e)+1)+' of '+l.length+' from the top'};
+// Pins saved before inputs and outputs existed had two legs, and took their side from where they sat.
+function modern(d){
+  if(!d||!Array.isArray(d.els)||!Array.isArray(d.wires))return d;
+  const P=d.els.filter(e=>e?.t==='pin');if(P.every(e=>e.io))return d;
+  const xs=P.map(e=>e.x),mid=(Math.min(...xs)+Math.max(...xs))/2,old=new Set(P.filter(e=>!e.io).map(e=>e.id)),go=t=>Array.isArray(t)&&old.has(t[0])?[t[0],0]:t;
+  return{...d,els:d.els.map(e=>old.has(e?.id)&&e.t==='pin'?{...e,io:e.x<=mid?'in':'out'}:e),wires:d.wires.map(w=>w&&{a:go(w.a),b:go(w.b)})};
+}
 function makeDef(name,d,id=0,depth=0){
+  d=modern(d);
   if(!d||!Array.isArray(d.els)||!Array.isArray(d.wires)||depth>16)return null;
   const D=new Map(),at=new Map(),E=[],W=[];let size=0;
   for(const q of Array.isArray(d.ics)?d.ics:[]){const k=q&&makeDef(String(q.name),q.doc,0,depth+1);if(k)D.set(q.id,k)}
@@ -411,9 +428,8 @@ function makeDef(name,d,id=0,depth=0){
   for(const w of d.wires){const[a,b]=[w?.a,w?.b].map(p=>Array.isArray(p)&&at.has(p[0])&&Number.isInteger(p[1])&&p[1]>=0&&p[1]<kind(E[at.get(p[0])]).p.length?[at.get(p[0]),p[1]]:null);if(a&&b)W.push({a,b})}
   const subs=[...D.values()];
   const doc={els:E.map((e,i)=>({...plain({...e,id:i}),...e.def&&{d:subs.indexOf(e.def)}})),wires:W,ics:subs.map((k,i)=>({id:i,name:k.name,doc:k.doc}))};
-  // Pins left of the middle become left legs, the rest right legs, both in top to bottom order.
-  const P=E.map((e,i)=>({i,u:e.u,n:e.n,x:e.x,y:e.y,t:e.t})).filter(p=>p.t==='pin').sort((a,b)=>a.y-b.y||a.x-b.x),xs=P.map(p=>p.x),mid=(Math.min(...xs)+Math.max(...xs))/2;
-  const L=P.filter(p=>p.x<=mid),R=P.filter(p=>p.x>mid),short=name.length>16?name.slice(0,15)+'…':name;
+  // Inputs go down the left side and outputs down the right, each in the order they sit in the circuit.
+  const P=E.map((e,i)=>({i,u:e.u,n:e.n,x:e.x,y:e.y,t:e.t,io:e.io})).filter(p=>p.t==='pin').sort(higher),L=P.filter(p=>p.io==='in'),R=P.filter(p=>p.io==='out'),short=name.length>16?name.slice(0,15)+'…':name;
   const wide=(l,f)=>{g.font=f+' system-ui,sans-serif';return Math.max(0,...l.map(q=>g.measureText(q).width))};
   const w=Math.ceil(Math.max(84,wide([short],'600 14px')+24,wide(L.map(p=>p.n),'13px')+wide(R.map(p=>p.n),'13px')+36)/12)*12,h=Math.max(L.length,R.length,1)*36+28;
   const legs=(l,x)=>l.map((p,i)=>['ic',x,i*36+42-h/2,p.n]);
@@ -465,7 +481,9 @@ function refresh(){
   keep(s);ui();
   ask(done.length?'ICs refreshed':'Nothing to change',[done.length&&'Updated: '+done.join(', ')+'.',same.length&&'Already up to date: '+same.join(', ')+'.',gone.length&&'No saved copy found, left as is: '+gone.join(', ')+'.',bad.length&&'Saved copy has no pins or is too big, left as is: '+bad.join(', ')+'.',lost&&many(lost,'leg')+' no longer there. The wires were left loose in the same spot.'].filter(Boolean).join(' '),[['OK']]);
 }
-$('tool').onclick=()=>{const e=by.get(sel?.e);if(e?.t==='pin')ask('Name this pin','',[['Save',n=>{const s=snap();e.n=n.slice(0,12);keep(s);ui();say('Named '+e.n)}],['Cancel']],e.n)};
+document.querySelectorAll('#io button').forEach(b=>b.onclick=()=>{
+  const e=by.get(sel?.e);if(e?.t!=='pin')return;const s=snap();e.io=b.dataset.io;compile();keep(s);ui();say(label(e)+': '+place(e))});
+$('ren').onclick=()=>{const e=by.get(sel?.e);if(e?.t==='pin')ask('Name this pin','',[['Save',n=>{const s=snap();e.n=n.slice(0,12);keep(s);ui();say('Named '+e.n)}],['Cancel']],e.n)};
 
 function resume(){const w=read(WORK);if(!w||!unpack(w.doc))return false;fileName=typeof w.name==='string'?w.name:null;clean=w.changed?'':shape();return els.length>0}
 function opened(name,msg){fileName=name;clean=shape();ui();say(msg)}
@@ -547,7 +565,7 @@ function grabbable(b,t){
       grab.live=1;cyc=null;const s=snap(),was=sel,w=world(pos(e)),q=add(t,grid(w.x),grid(w.y));sel={e:q.id};compile();ui();
       ptr.set(e.pointerId,pos(e));act={k:'move',e:q.id,dx:0,dy:0,s,was};
     }
-    moved(e);if(act&&!dead)say(offPanel(e)?'Placing '+named(t):'Let go here to cancel');
+    moved(e);if(act&&!dead&&(t!=='pin'||!offPanel(e)))say(offPanel(e)?'Placing '+named(t):'Let go here to cancel');
   });
   const up=e=>{
     if(grab?.id!==e.pointerId)return;const q=grab;grab=null;
@@ -568,7 +586,7 @@ const ABOUT={
   switch:'Tap it to turn it on, and it stays on until you tap it again.',
   clock:'Turns itself on and off forever: 15 steps on, then 15 steps off. At Normal speed that is half a second each.',
   lamp:'Lights up when its wire is on. It only shows the wire and never changes it.',
-  pin:'Becomes a leg when you use this circuit as an IC. Pins on the left side of the circuit become left legs, and the rest become right legs. Tap the pad to turn it on for testing, which is not carried into the IC. To name it, tap its name, then Rename.',
+  pin:'Becomes a leg when you use this circuit as an IC. Inputs go on the left of the IC and outputs go on the right.\n\nHeight sets the order. The highest input is the top left leg, and the highest output is the top right leg. Each side is counted separately. If two pins are level, the one further left goes first.\n\nTap a pin\'s name to rename it or change its side. Tap its pad to turn it on for testing, which is not carried into the IC.',
   node:'A point where wires join. Everything on it is one wire, so if any part of it is on, all of it is on. Use it to branch or bend a wire.',
   buffer:'Copies its input to its output, one step later. It only goes one way, so turning on the output side does not turn on the input side.',
   not:'Gives the opposite of its input, so it is on when nothing is connected.'+LATE,
@@ -587,7 +605,6 @@ function cases(t){
   if(f)return[[0,0],[0,1],[1,0],[1,1]].map(([a,b])=>[{v:[a,b,f(a,b)],o:f(a,b)},word(a)+', '+word(b),'gives '+word(f(a,b))]);
   if(t==='button')return[[{v:[0],o:0,a:0},'let go','off'],[{v:[1],o:1,a:1},'held down','on']];
   if(t==='switch')return[[{v:[0],on:0,a:0},'tapped off','stays off'],[{v:[1],on:1,a:1},'tapped on','stays on']];
-  if(t==='pin')return[[{v:[0,0],on:0,n:'A'},'pad off','wire off'],[{v:[1,1],on:1,n:'A'},'pad on','wire on']];
   if(t==='lamp')return[[{v:[0]},'wire off','dark'],[{v:[1]},'wire on','lit']];
   return[[{v:[0]},'nothing on','all off'],[{v:[1]},'any one on','all on']];
 }
@@ -609,7 +626,15 @@ function picture(t){
     g.translate(W/2,H/2);g.scale(z,z);part({t:'ic',def:D,x:0,y:0},()=>0);k.setAttribute('aria-label','Pins: '+D.pins.map(p=>p.n).join(', '));g=old;return;
   }
   const text=(q,x,y,c)=>{g.fillStyle=c;g.font='14px system-ui,sans-serif';g.textAlign='center';g.fillText(q,x,y)};
-  if(t==='clock'){
+  if(t==='pin'){
+    const z=Math.min(1,(W-16)/372),P=(n,io,x,y)=>part({t,n,io,x,y,on:0},()=>0);
+    g.save();g.translate(W/2-186*z,56);g.scale(z*.98,z*.98);
+    P('A','in',36,-31);P('B','in',36,31);P('S','out',150,0);
+    g.beginPath();g.moveTo(200,0);g.lineTo(228,0);g.moveTo(220,-7);g.lineTo(228,0);g.lineTo(220,7);g.lineWidth=3;g.strokeStyle=COL.dim;g.stroke();
+    part({t:'ic',x:310,y:0,def:{shape:{n:'IC',w:84,h:100,p:[['ic',-56,-8,'A'],['ic',-56,28,'B'],['ic',56,-8,'S']]}}},()=>0);g.restore();
+    text('pins in your circuit',W/2-94*z,122,COL.dim);text('its legs',W/2+124*z,122,COL.dim);
+    k.setAttribute('aria-label','Input pins A above B and output pin S become an IC with A above B on the left and S on the right');
+  }else if(t==='clock'){
     const L=16,w=(W-L*2)/4;
     for(let i=0;i<4;i++){const v=i&1,x=L+i*w,y=v?34:78;
       if(i){g.beginPath();g.moveTo(x,34);g.lineTo(x,78);g.lineWidth=2;g.strokeStyle=COL.dim;g.stroke()}
@@ -646,6 +671,6 @@ let last=performance.now(),owed=0;
 function frame(t){animate((t-last)/1000);owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw()}requestAnimationFrame(frame)}
 compile();clean=shape();const back=resume();ui();say('Build '+BUILD+(back?'. Back where you left off':'. Drag parts up, tap one to look it up'));requestAnimationFrame(frame);
 // Read-only look inside, for automated checks.
-window.sim={state:()=>({els:els.map(({def,in:_,...e})=>({...e,ic:def?.name,pins:def?.pins.map(p=>p.n),at:kind({t:e.t,def}).p.map(p=>[p[1],p[2]]),v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:val(w.a)})),view:{...view},sel,jumps,name:fileName,changed:changed()}),look:go};
+window.sim={state:()=>({els:els.map(({def,in:_,...e})=>({...e,ic:def?.name,pins:def?.pins.map(p=>p.n),at:kind({...e,def}).p.map(p=>[p[1],p[2]]),v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:val(w.a)})),view:{...view},sel,jumps,name:fileName,changed:changed()}),look:go};
 }
 </script></body></html>
