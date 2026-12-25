@@ -21,6 +21,16 @@ button{flex:1;min-width:0;height:44px;padding:0;border:0;border-radius:6px;backg
 button:active{background:#43796c}
 button:disabled{opacity:.35}
 button:focus-visible{outline:2px solid #5cc8ff}
+.two{flex:1.25;font:600 13px/16px system-ui,sans-serif;white-space:nowrap}.two small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}
+#fname{display:inline-block;vertical-align:top;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
+#file::after{content:"";display:inline-block;margin:6px 0 0 5px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0;vertical-align:top}
+#shade{position:absolute;inset:0;background:rgba(0,0,0,.35)}#shade[hidden],#drop[hidden],#ask[hidden]{display:none}
+#drop{position:absolute;left:8px;width:220px;background:#1b3a33;border:2px solid #5cc8ff;border-radius:10px;padding:6px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#drop button{display:block;width:100%;height:46px;text-align:left;padding:0 14px;font-size:16px;background:none}#drop button:active{background:#43796c}
+#ask{position:absolute;left:16px;right:16px;top:calc(76px + env(safe-area-inset-top));max-width:420px;margin:auto;background:#1b3a33;border:2px solid #5cc8ff;border-radius:10px;padding:16px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#ask h2{font-size:20px;margin:0}#ask p{margin:6px 0 0}#ask .row{margin-top:14px}#ask button{font-size:15px}#ask button:first-child{background:#e9f5ef;color:#10231f}
+#ask input{width:100%;height:46px;margin-top:12px;padding:0 12px;border:2px solid #9fbdb3;border-radius:6px;background:#10231f;color:#e9f5ef;font:16px system-ui,sans-serif;-webkit-user-select:text;user-select:text;touch-action:auto}#ask input[hidden]{display:none}
+#ask input:focus{outline:0;border-color:#5cc8ff}
 #speedbox{position:relative;flex:1.25;min-width:0;height:44px;border-radius:6px;background:#2d574d;font:600 13px/16px system-ui,sans-serif;text-align:center;padding-top:6px;white-space:nowrap}
 #speedbox small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}
 #speedname::after{content:"";display:inline-block;margin:0 0 2px 5px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0}
@@ -37,17 +47,22 @@ button:focus-visible{outline:2px solid #5cc8ff}
 #menu[hidden]{display:none}
 #menu h2{font-size:20px;margin:0 0 12px}
 #menu button{display:block;width:100%;text-align:left;padding:0 14px;margin-bottom:6px;font-size:16px}
-#menu .alt{background:#e9f5ef;color:#10231f}
+#menu .alt{background:#e9f5ef;color:#10231f}#menu p{margin:0 0 12px;color:#b9d3ca}#menu .item{display:flex;gap:6px;margin-bottom:6px}
+#menu .item button{height:56px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#menu .item small{display:block;font:400 14px/18px system-ui,sans-serif;color:#b9d3ca}#menu .item .rm{flex:0 0 76px;width:76px;text-align:center;padding:0;font-size:14px}
 </style></head><body>
 <div id="top"><p id="say" aria-live="polite"></p><div class="row">
-<button id="tests">Tests</button><label id="speedbox"><small>Speed</small><span id="speedname">Normal</span><select id="speed" aria-label="Speed"></select></label><button id="undo">Undo</button><button id="redo">Redo</button><button id="del">Delete</button></div></div>
+<button id="file" class="two" aria-haspopup="true"><small>File</small><span id="fname">Untitled</span></button><label id="speedbox"><small>Speed</small><span id="speedname">Normal</span><select id="speed" aria-label="Speed"></select></label><button id="undo">Undo</button><button id="redo">Redo</button><button id="del">Delete</button></div></div>
 <canvas id="c" aria-label="Circuit"></canvas>
 <div id="parts"></div>
 <div id="info" role="dialog" aria-labelledby="iname" hidden><button id="iclose">Close</button><h2 id="iname"></h2><p id="itext"></p><canvas id="idraw" role="img"></canvas><p id="ifoot">To add one, drag it up from its button.</p></div>
 <div id="menu" hidden></div>
+<div id="shade" hidden></div>
+<div id="drop" hidden></div>
+<form id="ask" role="dialog" aria-labelledby="atitle" hidden><h2 id="atitle"></h2><p id="atext"></p><input id="aname" aria-label="Name" maxlength="60" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"><div class="row" id="abtns"></div></form>
+<input id="pick" type="file" hidden>
 <script>
 {
-const BUILD=8,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
+const BUILD=9,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -106,7 +121,7 @@ const snap=()=>JSON.stringify({els:els.map(({id,t,x,y,o,on})=>({id,t,x,y,o,on}))
 function restore(s){const d=JSON.parse(s);for(const e of d.els){const q=by.get(e.id);if(q){e.o=q.o;e.on=q.on;e.a=q.a}}els=d.els;wires=d.wires;labels=d.labels;compile();if(sel&&!alive(sel))sel=null;ui()}
 const alive=s=>s.w?wires.some(w=>w.id===s.w):by.has(s.e);
 function keep(s){if(s===snap())return;undo.push(s);if(undo.length>200)undo.shift();redo=[];ui()}
-function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('del').disabled=!sel;dirty=true}
+function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('del').disabled=!sel;dirty=true;title();soon()}
 const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};els.push(e);by.set(e.id,e);return e};
 const link=(a,b)=>{const w={id:nextId++,a,b};wires.push(w);return w};
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
@@ -199,7 +214,7 @@ function layers(w){
 function tap(w){
   const b=hitBody(w);
   if(b&&onFace(b,w)){
-    if(b.t==='switch'){b.on=b.on?0:1;say('Switch '+(b.on?'on':'off'))}else{b.until=tick+4;say('Button pressed')}
+    if(b.t==='switch'){b.on=b.on?0:1;say('Switch '+(b.on?'on':'off'));soon()}else{b.until=tick+4;say('Button pressed')}
     return;
   }
   // Each tap in the same spot goes one layer down; after the last one, nothing is selected.
@@ -222,7 +237,7 @@ function end(e){
 }
 c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
 for(const t of['touchstart','touchmove','touchend'])c.addEventListener(t,e=>e.preventDefault(),{passive:false});
-for(const t of['gesturestart','gesturechange','gestureend','contextmenu','selectstart','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+for(const t of['gesturestart','gesturechange','gestureend','contextmenu','selectstart','dblclick'])document.addEventListener(t,e=>{if(e.target.id!=='aname')e.preventDefault()},{passive:false});
 
 /* ---------- drawing ---------- */
 let CW=0,CH=0;
@@ -314,14 +329,91 @@ function loadTests(){
   compile();settle();
 }
 function go(j){view={s:Math.min(1.4,c.clientWidth/390),x:0,y:0};view.y=14-j.y*view.s;dirty=true}
-function menu(){
-  const m=$('menu');m.replaceChildren();m.hidden=false;m.scrollTop=0;
-  const h=document.createElement('h2');h.textContent='Go to a test';m.append(h);
-  const b=(n,f,alt)=>{const q=document.createElement('button');q.textContent=n;if(alt)q.className='alt';q.onclick=()=>{m.hidden=true;f()};m.append(q)};
-  jumps.forEach(j=>b(j.n,()=>{go(j);say(j.n)}));
-  b('Put the tests back',()=>{const s=snap();loadTests();keep(s);go(jumps[0]);ui();say('Tests put back')},1);
-  b('Clear everything',()=>{const s=snap();els=[];wires=[];labels=[];sel=null;compile();keep(s);go({y:0});ui();say('Cleared. Undo brings it back')},1);
-  b('Close',()=>{},1);
+
+/* ---------- files ---------- */
+// Saved circuits live in this browser. The one being worked on is kept separately, all the time.
+const SAVE='flexsim.saved.',WORK='flexsim.work';
+let fileName=null,clean='',soonT=0;
+const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y]),wires.map(w=>[w.a,w.b]),labels]);
+const changed=()=>shape()!==clean;
+const title=()=>{$('fname').textContent=(changed()?'*':'')+(fileName||'Untitled')};
+const pack=()=>({app:'flexible-logic-sim',v:1,els:els.map(({id,t,x,y,o,on})=>({id,t,x,y,o:o?1:0,on:on?1:0})),wires:wires.map(({a,b})=>({a,b})),labels,view});
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+function keepWork(){clearTimeout(soonT);soonT=0;if(!act)store(WORK,{name:fileName,changed:changed(),doc:pack()})}
+function soon(){if(!soonT)soonT=setTimeout(keepWork,400)}
+addEventListener('pagehide',keepWork);document.addEventListener('visibilitychange',()=>{if(document.hidden)keepWork()});
+
+// Read a circuit from storage or a file, skipping anything that is not a known part or a real wire.
+function unpack(d){
+  if(!d||!Array.isArray(d.els)||!Array.isArray(d.wires))return false;
+  const ok=Number.isFinite,ids=new Map(),E=[],W=[];
+  for(const e of d.els)if(e&&Object.hasOwn(T,e.t)&&ok(e.x)&&ok(e.y)&&!ids.has(e.id)){ids.set(e.id,nextId);E.push({id:nextId++,t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0})}
+  if(d.els.length&&!E.length)return false;
+  for(const w of d.wires){const[a,b]=[w?.a,w?.b].map(p=>Array.isArray(p)&&ids.has(p[0])&&Number.isInteger(p[1])?[ids.get(p[0]),p[1]]:null);if(a&&b)W.push({id:nextId++,a,b})}
+  els=E;wires=W;labels=(Array.isArray(d.labels)?d.labels:[]).filter(l=>l&&ok(l.x)&&ok(l.y)).map(l=>({n:String(l.n),d:String(l.d),x:l.x,y:l.y}));
+  const v=d.view;view=v&&ok(v.x)&&ok(v.y)&&v.s>=.2&&v.s<=3?{x:v.x,y:v.y,s:v.s}:{x:0,y:0,s:1};
+  sel=null;cyc=null;undo=[];redo=[];by=new Map();compile();return true;
+}
+function resume(){const w=read(WORK);if(!w||!unpack(w.doc))return false;fileName=typeof w.name==='string'?w.name:null;clean=w.changed?'':shape();return els.length>0}
+function opened(name,msg){fileName=name;clean=shape();ui();say(msg)}
+
+function shut(){$('shade').hidden=$('drop').hidden=$('ask').hidden=true;$('aname').blur()}
+$('shade').onclick=shut;
+function ask(head,text,buttons,name){
+  shut();$('atitle').textContent=head;$('atext').textContent=text;$('atext').hidden=!text;
+  const n=$('aname');n.hidden=name===undefined;n.value=name||'';
+  $('abtns').replaceChildren(...buttons.map(([label,f],i)=>{const b=document.createElement('button');b.type=i?'button':'submit';b.textContent=label;if(i)b.onclick=()=>{shut();f?.()};return b}));
+  $('ask').onsubmit=e=>{e.preventDefault();const v=n.value.trim();if(!n.hidden&&!v){n.focus();return}shut();buttons[0][1]?.(v)};
+  $('shade').hidden=$('ask').hidden=false;if(!n.hidden){n.focus();n.select()}
+}
+function write(name,next){
+  if(!store(SAVE+name,{t:Date.now(),doc:pack()})){say('Could not save');ask('Could not save','This browser would not store it. Use "Save to a file" instead.',[['OK']]);return}
+  navigator.storage?.persist?.().catch(()=>{});opened(name,'Saved as '+name);keepWork();next?.();
+}
+function saveAs(next,start=''){
+  ask('Name this circuit','',[['Save',n=>{
+    if(n!==fileName&&read(SAVE+n))ask('Replace '+n+'?','There is already a saved circuit with that name.',[['Replace',()=>write(n,next)],['Pick another',()=>saveAs(next,n)]]);
+    else write(n,next)}],['Cancel']],start);
+}
+const save=next=>fileName?write(fileName,next):saveAs(next);
+function guard(next){if(!changed()||!els.length&&!fileName)next();else ask('Save your changes first?',(fileName||'This circuit')+' has changes you have not saved.',[['Save',()=>save(next)],["Don't save",next],['Cancel']])}
+function fresh(){unpack({els:[],wires:[]});opened(null,'New circuit')}
+
+async function toFile(){
+  const name=fileName||'circuit',f=new File([JSON.stringify(pack())],name.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.json',{type:'application/json'});
+  if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});say('Saved to a file');return}catch(e){if(e.name==='AbortError'){say('Cancelled');return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Saving '+f.name);
+}
+$('pick').onchange=async()=>{
+  const f=$('pick').files[0];$('pick').value='';if(!f)return;let d=null;try{d=JSON.parse(await f.text())}catch{}
+  if(!d||!Array.isArray(d.els)){ask('Could not open that','It is not a circuit saved from here.',[['OK']]);return}
+  guard(()=>{if(!unpack(d)){ask('Could not open that','It has no parts this simulator knows.',[['OK']]);return}$('menu').hidden=true;opened(null,'Opened '+f.name);clean='';ui()});
+};
+
+function fileMenu(){
+  if(!$('info').hidden)info();
+  const d=$('drop'),b=$('file').getBoundingClientRect();d.style.top=b.bottom+6+'px';
+  d.replaceChildren(...[['New',()=>guard(fresh)],['Open',openList],['Save',()=>save()],['Save a copy',()=>saveAs(null,fileName?fileName+' copy':'')],['Save to a file',toFile]].map(([n,f])=>{const q=document.createElement('button');q.textContent=n;q.onclick=()=>{shut();f()};return q}));
+  $('shade').hidden=d.hidden=false;
+}
+function openList(){
+  const m=$('menu'),el=(t,x,c)=>{const q=document.createElement(t);if(x)q.textContent=x;if(c)q.className=c;return q};
+  m.replaceChildren(el('h2','Open'));m.hidden=false;m.scrollTop=0;
+  let all=[];try{all=Object.keys(localStorage).filter(k=>k.startsWith(SAVE)).map(k=>({n:k.slice(SAVE.length),...read(k)})).filter(q=>q.doc).sort((a,b)=>b.t-a.t)}catch{}
+  if(!all.length)m.append(el('p','Nothing saved yet. Circuits you save show up here.'));
+  for(const q of all){
+    const row=el('div','','item'),o=el('button',q.n),k=q.doc.els?.length||0,x=el('button','Delete','rm');
+    o.append(el('small',k+(k===1?' part, ':' parts, ')+new Date(q.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));
+    o.onclick=()=>guard(()=>{const d=read(SAVE+q.n);if(d&&unpack(d.doc)){m.hidden=true;opened(q.n,'Opened '+q.n)}else ask('Could not open '+q.n,'What was saved is damaged.',[['OK']])});
+    x.setAttribute('aria-label','Delete '+q.n);
+    x.onclick=()=>ask('Delete '+q.n+'?','This cannot be undone.',[['Delete',()=>{try{localStorage.removeItem(SAVE+q.n)}catch{}if(fileName===q.n){clean='';ui()}openList()}],['Keep it']]);
+    row.append(o,x);m.append(row);
+  }
+  const b=(n,f)=>{const q=el('button',n,'alt');q.onclick=f;m.append(q)};
+  b('Open from a file',()=>$('pick').click());
+  b('Test circuits',()=>guard(()=>{m.hidden=true;undo=[];redo=[];loadTests();go(jumps[0]);opened(null,'Test circuits. Scroll down for more')}));
+  b('Close',()=>{m.hidden=true});
 }
 
 /* ---------- part buttons: drag to add, tap to look up ---------- */
@@ -417,7 +509,7 @@ for(const r of[['button','switch','clock','lamp','node','buffer'],['not','and','
   for(const t of r){const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);d.append(b)}
   $('parts').append(d);
 }
-$('tests').onclick=menu;$('del').onclick=remove;
+$('file').onclick=fileMenu;$('del').onclick=remove;
 SPEEDS.forEach(([n,v],i)=>$('speed').add(new Option(v?n+' ('+v+(v>1?' steps':' step')+' a second)':'Pause',i,i===speed,i===speed)));
 $('speed').onchange=()=>{speed=+$('speed').value;const[n,v]=SPEEDS[speed];$('speedname').textContent=n;$('speedbox').classList.toggle('paused',!v);if(!v)owed=0;say(v?'Speed: '+n.toLowerCase():'Paused. You can still build');$('speed').blur()};
 $('undo').onclick=()=>{if(undo.length){redo.push(snap());restore(undo.pop());say('Undone')}};
@@ -426,8 +518,8 @@ addEventListener('resize',()=>dirty=true);
 
 let last=performance.now(),owed=0;
 function frame(t){animate((t-last)/1000);owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw()}requestAnimationFrame(frame)}
-loadTests();ui();go(jumps[0]);say('Build '+BUILD+'. Drag parts up, tap one to look it up');requestAnimationFrame(frame);
+compile();clean=shape();const back=resume();ui();say('Build '+BUILD+(back?'. Back where you left off':'. Drag parts up, tap one to look it up'));requestAnimationFrame(frame);
 // Read-only look inside, for automated checks.
-window.sim={state:()=>({els:els.map(e=>({...e,v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:val(w.a)})),view:{...view},sel,jumps})};
+window.sim={state:()=>({els:els.map(e=>({...e,v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:val(w.a)})),view:{...view},sel,jumps,name:fileName,changed:changed()}),look:go};
 }
 </script></body></html>
