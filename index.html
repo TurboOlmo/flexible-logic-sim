@@ -16,7 +16,7 @@ canvas{flex:1;min-height:0;width:100%;display:block}
 #top{background:#1b3a33;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
 #say{margin:0 4px 8px;height:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .row{display:flex;gap:4px}.row+.row{margin-top:4px}
-#parts{background:#1b3a33;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+#ics[hidden]{display:none}#parts{background:#1b3a33;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 button{flex:1;min-width:0;height:44px;padding:0;border:0;border-radius:6px;background:#2d574d;color:inherit;font:600 13px system-ui,sans-serif}
 button:active{background:#43796c}
 button:disabled{opacity:.35}
@@ -24,6 +24,9 @@ button:focus-visible{outline:2px solid #5cc8ff}
 .two{flex:1.25;font:600 13px/16px system-ui,sans-serif;white-space:nowrap}.two small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}
 #fname{display:inline-block;vertical-align:top;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 #file::after{content:"";display:inline-block;margin:6px 0 0 5px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0;vertical-align:top}
+#tool{position:absolute;left:50%;transform:translateX(-50%);width:120px;background:#5cc8ff;color:#10231f;box-shadow:0 4px 14px rgba(0,0,0,.45)}#tool[hidden],#irm[hidden]{display:none}
+#ics{overflow-x:auto;touch-action:pan-x}#ics button{flex:0 0 auto;min-width:64px;max-width:150px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#0a1512;border:2px solid #9fbdb3;touch-action:pan-x}#ics button.open{border-color:#5cc8ff}
+#irm{width:100%;margin-top:10px}#drop button:disabled{opacity:.35}
 #shade{position:absolute;inset:0;background:rgba(0,0,0,.35)}#shade[hidden],#drop[hidden],#ask[hidden]{display:none}
 #drop{position:absolute;left:8px;width:220px;background:#1b3a33;border:2px solid #5cc8ff;border-radius:10px;padding:6px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 #drop button{display:block;width:100%;height:46px;text-align:left;padding:0 14px;font-size:16px;background:none}#drop button:active{background:#43796c}
@@ -54,7 +57,8 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <button id="file" class="two" aria-haspopup="true"><small>File</small><span id="fname">Untitled</span></button><label id="speedbox"><small>Speed</small><span id="speedname">Normal</span><select id="speed" aria-label="Speed"></select></label><button id="undo">Undo</button><button id="redo">Redo</button><button id="del">Delete</button></div></div>
 <canvas id="c" aria-label="Circuit"></canvas>
 <div id="parts"></div>
-<div id="info" role="dialog" aria-labelledby="iname" hidden><button id="iclose">Close</button><h2 id="iname"></h2><p id="itext"></p><canvas id="idraw" role="img"></canvas><p id="ifoot">To add one, drag it up from its button.</p></div>
+<div id="info" role="dialog" aria-labelledby="iname" hidden><button id="iclose">Close</button><h2 id="iname"></h2><p id="itext"></p><canvas id="idraw" role="img"></canvas><p id="ifoot">To add one, drag it up from its button.</p><button id="irm" hidden>Remove from this circuit</button></div>
+<button id="tool" hidden>Rename pin</button>
 <div id="menu" hidden></div>
 <div id="shade" hidden></div>
 <div id="drop" hidden></div>
@@ -62,7 +66,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <input id="pick" type="file" hidden>
 <script>
 {
-const BUILD=9,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
+const BUILD=10,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -72,6 +76,7 @@ const T={
   clock:{n:'Clock',w:64,h:44,p:[['out',46,0,'wire']]},
   lamp:{n:'Lamp',w:48,h:48,p:[['in',-38,0,'wire']]},
   node:{n:'Node',w:0,h:0,p:[['node',0,0,'']]},
+  pin:{n:'Pin',w:64,h:56,p:[['pin',-46,0,''],['pin',46,0,'']]},
   buffer:{n:'Buffer',w:64,h:44,p:ONE,f:a=>a},
   not:{n:'NOT',w:64,h:44,p:ONE,f:a=>1-a},
   and:{n:'AND',w:64,h:60,p:TWO,f:(a,b)=>a&b},
@@ -81,48 +86,66 @@ const T={
   nor:{n:'NOR',w:64,h:60,p:TWO,f:(a,b)=>1-(a|b)},
   xnor:{n:'XNOR',w:64,h:60,p:TWO,f:(a,b)=>1-(a^b)}
 };
+// An IC gets its size and legs from the circuit inside it.
+const kind=e=>e.t==='ic'?e.def.shape:T[e.t];
+const label=e=>e.t==='pin'?'Pin '+e.n:kind(e).n;
 const SPEEDS=[['Paused',0],['Very slow',1],['Slow',4],['Normal',30],['Fast',600]];
 let els=[],wires=[],labels=[],nextId=1,sel=null,view={x:0,y:0,s:1},dirty=true,speed=3,tick=0;
-let undo=[],redo=[],by=new Map(),nets=new Uint8Array(0),netOf=new Map();
+let undo=[],redo=[],by=new Map(),nets=new Uint8Array(0),leaves=[],defs=new Map(),nextDef=1,revs=0;
 const say=t=>{$('say').textContent=t};
 
 /* ---------- logic: every joined-up group of wires and pins is one net, on or off ---------- */
-const key=(id,p)=>id+':'+p;
 function compile(){
-  by=new Map(els.map(e=>[e.id,e]));
-  const up=new Map(),find=k=>{while(up.get(k)!==k){up.set(k,up.get(up.get(k)));k=up.get(k)}return k};
-  for(const e of els)T[e.t].p.forEach((_,i)=>up.set(key(e.id,i),key(e.id,i)));
-  wires=wires.filter(w=>up.has(key(...w.a))&&up.has(key(...w.b)));
-  for(const w of wires)up.set(find(key(...w.a)),find(key(...w.b)));
-  const idx=new Map();netOf=new Map();
-  for(const k of up.keys()){const r=find(k);if(!idx.has(r))idx.set(r,idx.size);netOf.set(k,idx.get(r))}
-  for(const e of els)e.k=T[e.t].p.map((_,i)=>netOf.get(key(e.id,i)));
+  by=new Map(els.map(e=>[e.id,e]));leaves=[];
+  const up=[],all=[],pin=()=>up.push(up.length)-1,find=x=>{while(up[x]!==x)x=up[x]=up[up[x]];return x},join=(a,b)=>{up[find(a)]=find(b)};
+  // ICs are opened up here, so what is inside runs exactly like parts on the canvas.
+  const lay=(list,top)=>{for(const e of list){
+    e.k=kind(e).p.map(pin);all.push(e);
+    if(e.t==='pin'){join(e.k[0],e.k[1]);if(!top)e.o=0}
+    if(e.in){lay(e.in,false);for(const w of e.def.wires)join(e.in[w.a[0]].k[w.a[1]],e.in[w.b[0]].k[w.b[1]]);e.def.pins.forEach((p,i)=>join(e.k[i],e.in[p.i].k[0]))}
+    else if(T[e.t].f||e.t==='clock'||e.t==='switch'||e.t==='button'||e.t==='pin'&&top)leaves.push(e);
+  }};
+  lay(els,true);
+  const real=t=>by.has(t[0])&&t[1]<kind(by.get(t[0])).p.length;
+  wires=wires.filter(w=>real(w.a)&&real(w.b));
+  for(const w of wires)join(by.get(w.a[0]).k[w.a[1]],by.get(w.b[0]).k[w.b[1]]);
+  const idx=new Map(),net=x=>{const q=find(x);if(!idx.has(q))idx.set(q,idx.size);return idx.get(q)};
+  for(const e of all)e.k=e.k.map(net);
+  for(const e of leaves)e.q=e.k[e.k.length-1];
   nets=new Uint8Array(idx.size);drive();dirty=true;
 }
-function drive(){nets.fill(0);for(const e of els)if(e.o){const p=T[e.t].p.length-1;if(T[e.t].p[p][0]==='out')nets[e.k[p]]=1}}
-const val=t=>nets[netOf.get(key(...t))]||0;
+function drive(){nets.fill(0);for(const e of leaves)if(e.o)nets[e.q]=1}
+const val=t=>nets[by.get(t[0]).k[t[1]]]||0;
 function step(){
   tick++;let ch=false;
-  for(const e of els){
+  for(const e of leaves){
     const f=T[e.t].f;let n=e.o;
     if(f)n=f(nets[e.k[0]],nets[e.k[1]]);
     else if(e.t==='clock')n=Math.floor(tick/15)&1;
     else if(e.t==='button')n=e.held||tick<(e.until||0)?1:0;
-    else if(e.t==='switch')n=e.on?1:0;
+    else if(e.t==='switch'||e.t==='pin')n=e.on?1:0;
     if(n!==e.o){e.o=n;ch=true}
   }
   if(ch){drive();dirty=true}
 }
 // A freshly loaded circuit settles one gate at a time, so latches pick a state.
-function settle(){for(let i=0;i<60;i++){let ch=false;for(const e of els){const f=T[e.t].f;if(!f)continue;const n=f(nets[e.k[0]],nets[e.k[1]]);if(n!==e.o){e.o=n;drive();ch=true}}if(!ch)break}}
+function settle(){for(let i=0;i<60;i++){let ch=false;for(const e of leaves){const f=T[e.t].f;if(!f)continue;const n=f(nets[e.k[0]],nets[e.k[1]]);if(n!==e.o){e.o=n;drive();ch=true}}if(!ch)break}}
 
 /* ---------- editing ---------- */
-const snap=()=>JSON.stringify({els:els.map(({id,t,x,y,o,on})=>({id,t,x,y,o,on})),wires,labels});
-function restore(s){const d=JSON.parse(s);for(const e of d.els){const q=by.get(e.id);if(q){e.o=q.o;e.on=q.on;e.a=q.a}}els=d.els;wires=d.wires;labels=d.labels;compile();if(sel&&!alive(sel))sel=null;ui()}
+const bits=l=>l.map(q=>q.in?bits(q.in):(q.o?1:0)+(q.on?2:0)).join('');
+const plain=e=>({id:e.id,t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0,...e.t==='pin'&&{n:e.n,u:e.u},...e.in&&{d:e.def.id,s:bits(e.in)}});
+const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y,e.n,e.def?.rev]),wires.map(w=>[w.a,w.b]),labels,[...defs.values()].map(d=>d.rev)]);
+const snap=()=>({j:JSON.stringify({els:els.map(plain),wires,labels}),h:shape(),defs:[...defs.values()]});
+function restore(s){
+  const d=JSON.parse(s.j);defs=new Map(s.defs.map(q=>[q.id,q]));
+  els=d.els.map(p=>{const e={id:p.id,...bare(p,defs)},q=by.get(p.id);if(q){e.o=q.o;e.on=q.on;e.a=q.a;if(q.in&&q.def===e.def)e.in=q.in}return e});
+  wires=d.wires;labels=d.labels;compile();if(sel&&!alive(sel))sel=null;ui();
+}
 const alive=s=>s.w?wires.some(w=>w.id===s.w):by.has(s.e);
-function keep(s){if(s===snap())return;undo.push(s);if(undo.length>200)undo.shift();redo=[];ui()}
-function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('del').disabled=!sel;dirty=true;title();soon()}
-const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};els.push(e);by.set(e.id,e);return e};
+function keep(s){if(s.h===shape())return;undo.push(s);if(undo.length>200)undo.shift();redo=[];ui()}
+function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('del').disabled=!sel;dirty=true;title();icRow();
+  const p=sel?.e&&by.get(sel.e);$('tool').hidden=p?.t!=='pin';$('tool').style.bottom=$('parts').offsetHeight+12+'px';soon()}
+const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid()}else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
 const link=(a,b)=>{const w={id:nextId++,a,b};wires.push(w);return w};
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const linked=(a,b)=>wires.some(w=>same(w.a,a)&&same(w.b,b)||same(w.a,b)&&same(w.b,a));
@@ -141,16 +164,16 @@ function remove(){
 
 /* ---------- geometry ---------- */
 const world=p=>({x:(p.x-view.x)/view.s,y:(p.y-view.y)/view.s});
-const at=t=>{const e=by.get(t[0]),p=T[e.t].p[t[1]];return{x:e.x+p[1],y:e.y+p[2],d:Math.sign(p[1])}};
+const at=t=>{const e=by.get(t[0]),p=kind(e).p[t[1]];return{x:e.x+p[1],y:e.y+p[2],d:Math.sign(p[1])}};
 function curve(a,b){const k=Math.min(48,Math.hypot(b.x-a.x,b.y-a.y)*.4),q=(m,o)=>m.d?{x:m.x+m.d*k,y:m.y}:{x:m.x+(o.x-m.x)*.33,y:m.y+(o.y-m.y)*.33};return[a,q(a,b),q(b,a),b]}
 function onCurve([a,p,q,b],t){const u=1-t,A=u*u*u,B=3*u*u*t,C=3*u*t*t,D=t*t*t;return{x:A*a.x+B*p.x+C*q.x+D*b.x,y:A*a.y+B*p.y+C*q.y+D*b.y}}
-function hitPin(p,r,not){let best=null,m=r/view.s;for(const e of els)T[e.t].p.forEach((_,i)=>{const t=[e.id,i];if(not&&same(t,not))return;const q=at(t),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<m){m=d;best=t}});return best}
+function hitPin(p,r,not){let best=null,m=r/view.s;for(const e of els)kind(e).p.forEach((_,i)=>{const t=[e.id,i];if(not&&same(t,not))return;const q=at(t),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<m){m=d;best=t}});return best}
 function hitWires(p,r){const out=[];for(const w of wires){const k=curve(at(w.a),at(w.b));let a=k[0],best=null,m=r/view.s;
   for(let i=1;i<=20;i++){const b=onCurve(k,i/20),dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1))),x=a.x+dx*t,y=a.y+dy*t,d=Math.hypot(p.x-x,p.y-y);if(d<m){m=d;best={id:w.id,x,y,w,d}}a=b}if(best)out.push(best)}return out.sort((a,b)=>a.d-b.d)}
 const hitWire=(p,r)=>hitWires(p,r)[0]||null;
-const hitBody=p=>els.findLast(e=>T[e.t].w&&Math.abs(p.x-e.x)<=T[e.t].w/2&&Math.abs(p.y-e.y)<=T[e.t].h/2);
-const onFace=(e,p)=>(e.t==='switch'||e.t==='button')&&p.y>e.y-16;
-const name=t=>{const e=by.get(t[0]);return(T[e.t].n+' '+T[e.t].p[t[1]][3]).trim()};
+const hitBody=p=>els.findLast(e=>kind(e).w&&Math.abs(p.x-e.x)<=kind(e).w/2&&Math.abs(p.y-e.y)<=kind(e).h/2);
+const onFace=(e,p)=>(e.t==='switch'||e.t==='button')&&p.y>e.y-16||e.t==='pin'&&p.y>e.y-3;
+const name=t=>{const e=by.get(t[0]);return(label(e)+' '+kind(e).p[t[1]][3]).trim()};
 // What a dragged wire would join if released now.
 function aim(from,p){
   const t=hitPin(p,TARGET,from);
@@ -179,8 +202,8 @@ c.addEventListener('pointerdown',e=>{
 function begin(){
   cyc=null;
   const w=act.w,b=hitBody(w),picked=sel?.e&&by.get(sel.e);letGo();
-  const near=picked&&T[picked.t].w===0&&Math.hypot(w.x-picked.x,w.y-picked.y)<START/view.s;
-  const inside=picked&&Math.abs(w.x-picked.x)<=T[picked.t].w/2&&Math.abs(w.y-picked.y)<=T[picked.t].h/2;
+  const near=picked&&kind(picked).w===0&&Math.hypot(w.x-picked.x,w.y-picked.y)<START/view.s;
+  const inside=picked&&Math.abs(w.x-picked.x)<=kind(picked).w/2&&Math.abs(w.y-picked.y)<=kind(picked).h/2;
   if(picked&&(inside||near)){act={k:'move',e:picked.id,dx:picked.x-w.x,dy:picked.y-w.y,s:snap()};return}
   const own=sel?.w&&b&&hitWires(w,START).find(h=>h.id===sel.w);
   const t=!own&&hitPin(w,START);
@@ -197,7 +220,7 @@ function moved(e){
   if(act.k==='wait'){if(Math.hypot(p.x-act.p.x,p.y-act.p.y)<MOVE)return;begin()}
   const w=world(p);
   if(act.k==='pan'){view.x=p.x-act.x;view.y=p.y-act.y}
-  else if(act.k==='move'){const q=by.get(act.e);q.x=grid(w.x+act.dx);q.y=grid(w.y+act.dy);say(act.fresh?'New node on the wire':'Moving '+T[q.t].n)}
+  else if(act.k==='move'){const q=by.get(act.e);q.x=grid(w.x+act.dx);q.y=grid(w.y+act.dy);say(act.fresh?'New node on the wire':'Moving '+label(q))}
   else if(act.k==='wire'){act.p=w;const a=aim(act.from,w);act.to=a&&!a.no?a:null;say(act.to?'Release to connect to '+a.n:a?.no||'Not connected. Letting go drops it')}
   dirty=true;
 }
@@ -205,16 +228,16 @@ c.addEventListener('pointermove',moved);
 let cyc=null;
 function layers(w){
   const m=START/view.s,L=[],put=o=>{if(!L.some(q=>q.e===o.e&&q.w===o.w))L.push(o)};
-  els.filter(e=>T[e.t].w&&Math.abs(w.x-e.x)<=T[e.t].w/2&&Math.abs(w.y-e.y)<=T[e.t].h/2).reverse().forEach(e=>put({e:e.id}));
+  els.filter(e=>kind(e).w&&Math.abs(w.x-e.x)<=kind(e).w/2&&Math.abs(w.y-e.y)<=kind(e).h/2).reverse().forEach(e=>put({e:e.id}));
   const near=hitPin(w,START);if(near)put({e:near[0]});
-  els.filter(e=>!T[e.t].w).map(e=>[Math.hypot(w.x-e.x,w.y-e.y),e]).filter(q=>q[0]<m).sort((a,b)=>a[0]-b[0]).forEach(q=>put({e:q[1].id}));
+  els.filter(e=>!kind(e).w).map(e=>[Math.hypot(w.x-e.x,w.y-e.y),e]).filter(q=>q[0]<m).sort((a,b)=>a[0]-b[0]).forEach(q=>put({e:q[1].id}));
   hitWires(w,L.length?START:TOWIRE+3).forEach(h=>put({w:h.id}));
   return L;
 }
 function tap(w){
   const b=hitBody(w);
   if(b&&onFace(b,w)){
-    if(b.t==='switch'){b.on=b.on?0:1;say('Switch '+(b.on?'on':'off'));soon()}else{b.until=tick+4;say('Button pressed')}
+    if(b.t!=='button'){b.on=b.on?0:1;say(label(b)+(b.on?' on':' off'));dirty=true;soon()}else{b.until=tick+4;say('Button pressed')}
     return;
   }
   // Each tap in the same spot goes one layer down; after the last one, nothing is selected.
@@ -222,7 +245,7 @@ function tap(w){
   const i=again?cyc.i+1:0;sel=L[i]||null;
   cyc=L.length?{x:again?cyc.x:w.x,y:again?cyc.y:w.y,i:sel?i:-1,sel:JSON.stringify(sel),ids:JSON.stringify(L)}:null;
   const more=L.length>1?' ('+(i+1)+' of '+L.length+' here)':'';
-  say(!sel?'Nothing selected':(sel.w?'Wire':T[by.get(sel.e).t].n)+' selected'+more);ui();
+  say(!sel?'Nothing selected':(sel.w?'Wire':label(by.get(sel.e)))+' selected'+more);ui();
 }
 function end(e){
   if(!ptr.delete(e.pointerId))return;
@@ -274,14 +297,24 @@ function drawSwitch(x,y,a){
   g.strokeStyle='#93a89f';g.lineWidth=2;for(const q of[-4,0,4])g.beginPath(),g.moveTo(k+q,y-4.5),g.lineTo(k+q,y+4.5),g.stroke();
 }
 const dot=(q,r,v)=>{g.beginPath();g.arc(q.x,q.y,r,0,7);g.fillStyle=v?COL.on:COL.off;g.fill();g.lineWidth=2.5;g.strokeStyle=COL.ink;g.stroke()};
-function part(e,v,on){const D=T[e.t],x=e.x-D.w/2,y=e.y-D.h/2;g.textAlign='center';g.textBaseline='middle';
+function part(e,v,on){const D=kind(e),x=e.x-D.w/2,y=e.y-D.h/2;g.textAlign='center';g.textBaseline='middle';
     if(D.w){
       g.lineWidth=3;g.strokeStyle=COL.block;for(const p of D.p){g.beginPath();g.moveTo(e.x,e.y+p[2]);g.lineTo(e.x+p[1],e.y+p[2]);g.stroke()}
       const lit=e.t==='lamp'?v(0):e.t==='switch'||e.t==='button'?0:e.o;
       box(x,y,D.w,D.h,e.t==='lamp'?24:7);g.fillStyle=lit&&(e.t==='lamp'||e.t==='clock')?COL.on:e.t==='lamp'?'#3c5a52':COL.block;g.fill();
       if(on){g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
+      if(e.t==='ic'){
+        box(x,y,D.w,D.h,7);g.fillStyle='#0a1512';g.fill();g.lineWidth=on?4:2;g.strokeStyle=on?COL.sel:'#9fbdb3';g.stroke();
+        g.fillStyle=COL.block;g.font='600 14px system-ui,sans-serif';g.fillText(D.n,e.x,y+15);
+        g.font='13px system-ui,sans-serif';for(const p of D.p){g.textAlign=p[1]<0?'left':'right';g.fillText(p[3],e.x+(p[1]<0?8-D.w/2:D.w/2-8),e.y+p[2]+1)}
+        g.textAlign='center';D.p.forEach((_,i)=>dot({x:e.x+_[1],y:e.y+_[2]},7,v(i)));return;
+      }
       g.fillStyle=COL.ink;
-      if(e.t==='switch'||e.t==='button'){(e.t==='switch'?drawSwitch:drawButton)(e.x,e.y,e.a??want(e));
+      if(e.t==='pin'){
+        g.font='600 '+(e.n.length>8?10:e.n.length>6?12:15)+'px system-ui,sans-serif';g.fillText(e.n,e.x,e.y-14);
+        box(e.x-24,e.y-1,48,23,5);g.fillStyle=v(0)?COL.on:'#26403a';g.fill();
+        g.beginPath();g.arc(e.x,e.y+10.5,5.5,0,7);g.lineWidth=2;g.strokeStyle=v(0)?COL.ink:'#9fbdb3';g.stroke();if(e.on){g.fillStyle=g.strokeStyle;g.fill()}
+      }else if(e.t==='switch'||e.t==='button'){(e.t==='switch'?drawSwitch:drawButton)(e.x,e.y,e.a??want(e));
         if(on){box(x,y,D.w,D.h,7);g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
       }else if(e.t!=='lamp'){g.font='600 '+(D.n.length>4?15:17)+'px system-ui,sans-serif';g.fillText(D.n,e.x,e.y+1)}
       D.p.forEach((_,i)=>dot({x:e.x+_[1],y:e.y+_[2]},7,v(i)));
@@ -311,7 +344,7 @@ function draw(){
 /* ---------- tests ---------- */
 let jumps=[];
 function loadTests(){
-  els=[];wires=[];labels=[];jumps=[];sel=null;by=new Map();let y=0;
+  els=[];wires=[];labels=[];jumps=[];sel=null;defs=new Map();by=new Map();let y=0;
   const test=(n,d,h,f)=>{jumps.push({n,y});labels.push({n,d,x:12,y:y+12});f((t,x,dy)=>add(t,x,y+dy).id);y+=h};
   const w=(a,i,b,j)=>link([a,i],[b,j]);
   test('Output to output','Either switch turns the whole wire on',228,a=>{const s=a('switch',60,84),t=a('switch',60,168),l=a('lamp',312,120);w(s,0,t,0);w(t,0,l,0)});
@@ -334,10 +367,9 @@ function go(j){view={s:Math.min(1.4,c.clientWidth/390),x:0,y:0};view.y=14-j.y*vi
 // Saved circuits live in this browser. The one being worked on is kept separately, all the time.
 const SAVE='flexsim.saved.',WORK='flexsim.work';
 let fileName=null,clean='',soonT=0;
-const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y]),wires.map(w=>[w.a,w.b]),labels]);
 const changed=()=>shape()!==clean;
 const title=()=>{$('fname').textContent=(changed()?'*':'')+(fileName||'Untitled')};
-const pack=()=>({app:'flexible-logic-sim',v:1,els:els.map(({id,t,x,y,o,on})=>({id,t,x,y,o:o?1:0,on:on?1:0})),wires:wires.map(({a,b})=>({a,b})),labels,view});
+const pack=()=>({app:'flexible-logic-sim',v:1,els:els.map(plain),wires:wires.map(({a,b})=>({a,b})),labels,view,ics:[...defs.values()].map(d=>({id:d.id,name:d.name,doc:d.doc}))});
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 function keepWork(){clearTimeout(soonT);soonT=0;if(!act)store(WORK,{name:fileName,changed:changed(),doc:pack()})}
@@ -347,14 +379,94 @@ addEventListener('pagehide',keepWork);document.addEventListener('visibilitychang
 // Read a circuit from storage or a file, skipping anything that is not a known part or a real wire.
 function unpack(d){
   if(!d||!Array.isArray(d.els)||!Array.isArray(d.wires))return false;
-  const ok=Number.isFinite,ids=new Map(),E=[],W=[];
-  for(const e of d.els)if(e&&Object.hasOwn(T,e.t)&&ok(e.x)&&ok(e.y)&&!ids.has(e.id)){ids.set(e.id,nextId);E.push({id:nextId++,t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0})}
+  const ok=Number.isFinite,ids=new Map(),E=[],W=[],D=new Map();
+  for(const q of Array.isArray(d.ics)?d.ics:[]){const k=q&&makeDef(String(q.name),q.doc,nextDef++);if(k)D.set(q.id,k)}
+  let n=0;
+  for(const e of d.els)if(valid(e,D)&&!ids.has(e.id)){if((n+=e.t==='ic'?D.get(e.d).size:1)>LIMIT)return false;ids.set(e.id,nextId);E.push({id:nextId++,...bare(e,D)})}
   if(d.els.length&&!E.length)return false;
-  for(const w of d.wires){const[a,b]=[w?.a,w?.b].map(p=>Array.isArray(p)&&ids.has(p[0])&&Number.isInteger(p[1])?[ids.get(p[0]),p[1]]:null);if(a&&b)W.push({id:nextId++,a,b})}
-  els=E;wires=W;labels=(Array.isArray(d.labels)?d.labels:[]).filter(l=>l&&ok(l.x)&&ok(l.y)).map(l=>({n:String(l.n),d:String(l.d),x:l.x,y:l.y}));
+  for(const w of d.wires){const[a,b]=[w?.a,w?.b].map(p=>Array.isArray(p)&&ids.has(p[0])&&Number.isInteger(p[1])&&p[1]>=0?[ids.get(p[0]),p[1]]:null);if(a&&b)W.push({id:nextId++,a,b})}
+  defs=new Map([...D.values()].map(k=>[k.id,k]));els=E;wires=W;labels=(Array.isArray(d.labels)?d.labels:[]).filter(l=>l&&ok(l.x)&&ok(l.y)).map(l=>({n:String(l.n),d:String(l.d),x:l.x,y:l.y}));
   const v=d.view;view=v&&ok(v.x)&&ok(v.y)&&v.s>=.2&&v.s<=3?{x:v.x,y:v.y,s:v.s}:{x:0,y:0,s:1};
   sel=null;cyc=null;undo=[];redo=[];by=new Map();compile();return true;
 }
+/* ---------- ICs ---------- */
+// Each IC is a full copy of a saved circuit, kept inside this one, so deleting the original changes nothing.
+const LIMIT=50000,uid=()=>Math.random().toString(36).slice(2,10),many=(n,w)=>n+' '+w+(n===1?'':'s');
+const copy=l=>l.map(q=>({t:q.t,o:q.o,on:q.on,def:q.def,in:q.in&&copy(q.in)}));
+const count=l=>l.reduce((n,e)=>n+(e.def?e.def.size:1),0);
+const freeName=()=>{for(let i=0;;i++){const n=i<26?String.fromCharCode(65+i):'P'+(i+1);if(!els.some(e=>e.t==='pin'&&e.n===n))return n}};
+const valid=(e,D)=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&(e.t==='ic'?D.has(e.d):Object.hasOwn(T,e.t));
+function bare(e,D){
+  const q={t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0};
+  if(e.t==='pin'){q.n=String(e.n||'Pin').slice(0,12);q.u=String(e.u||uid())}
+  if(e.t==='ic'){q.def=D.get(e.d);q.in=copy(q.def.els);
+    if(typeof e.s==='string'&&e.s.length===q.def.size){let i=0;const put=l=>l.forEach(p=>{if(p.in)put(p.in);else{const v=+e.s[i++]||0;p.o=v&1;p.on=v>>1&1}});put(q.in)}}
+  return q;
+}
+function makeDef(name,d,id=0,depth=0){
+  if(!d||!Array.isArray(d.els)||!Array.isArray(d.wires)||depth>16)return null;
+  const D=new Map(),at=new Map(),E=[],W=[];let size=0;
+  for(const q of Array.isArray(d.ics)?d.ics:[]){const k=q&&makeDef(String(q.name),q.doc,0,depth+1);if(k)D.set(q.id,k)}
+  for(const e of d.els)if(valid(e,D)&&!at.has(e.id)){if((size+=e.t==='ic'?D.get(e.d).size:1)>LIMIT)return null;at.set(e.id,E.length);E.push(bare(e,D))}
+  for(const w of d.wires){const[a,b]=[w?.a,w?.b].map(p=>Array.isArray(p)&&at.has(p[0])&&Number.isInteger(p[1])&&p[1]>=0&&p[1]<kind(E[at.get(p[0])]).p.length?[at.get(p[0]),p[1]]:null);if(a&&b)W.push({a,b})}
+  const subs=[...D.values()];
+  const doc={els:E.map((e,i)=>({...plain({...e,id:i}),...e.def&&{d:subs.indexOf(e.def)}})),wires:W,ics:subs.map((k,i)=>({id:i,name:k.name,doc:k.doc}))};
+  // Pins left of the middle become left legs, the rest right legs, both in top to bottom order.
+  const P=E.map((e,i)=>({i,u:e.u,n:e.n,x:e.x,y:e.y,t:e.t})).filter(p=>p.t==='pin').sort((a,b)=>a.y-b.y||a.x-b.x),xs=P.map(p=>p.x),mid=(Math.min(...xs)+Math.max(...xs))/2;
+  const L=P.filter(p=>p.x<=mid),R=P.filter(p=>p.x>mid),short=name.length>16?name.slice(0,15)+'…':name;
+  const wide=(l,f)=>{g.font=f+' system-ui,sans-serif';return Math.max(0,...l.map(q=>g.measureText(q).width))};
+  const w=Math.ceil(Math.max(84,wide([short],'600 14px')+24,wide(L.map(p=>p.n),'13px')+wide(R.map(p=>p.n),'13px')+36)/12)*12,h=Math.max(L.length,R.length,1)*36+28;
+  const legs=(l,x)=>l.map((p,i)=>['ic',x,i*36+42-h/2,p.n]);
+  return{id,rev:++revs,name,doc,size,els:E,wires:W,pins:[...L,...R],shape:{n:short,w,h,p:[...legs(L,-w/2-14),...legs(R,w/2+14)]},
+    kinds:E.map(e=>e.t).join(),sig:JSON.stringify(doc,(k,v)=>k==='o'||k==='s'?undefined:v&&v.t==='pin'?{...v,on:0}:v)};
+}
+let rowSig='';
+function icRow(){
+  const l=[...defs.values()],q=l.map(d=>d.rev).join();if(q===rowSig)return;rowSig=q;
+  if($('info').dataset.t?.startsWith('ic:')&&!$('info').hidden)info();
+  $('ics').hidden=!l.length;$('ics').replaceChildren(...l.map(d=>{const b=document.createElement('button');b.textContent=d.name;b.dataset.part='ic:'+d.id;grabbable(b,'ic:'+d.id);return b}));
+}
+function bring(name,doc){
+  const d=makeDef(name,doc,nextDef++),old=[...defs.values()].find(q=>q.name===name);
+  if(!d)return ask('Could not import '+name,'It is damaged, or too big to use as an IC.',[['OK']]);
+  if(!d.pins.length)return ask('No pins in '+name,'An IC needs legs. Open '+name+', wire a Pin part to each place you want one, save it, and import it again.',[['OK']]);
+  if(old)return ask(name+' is already here','Update it to this version?',[['Update',()=>{const s=snap(),q=update(old,doc);keep(s);ui();$('menu').hidden=true;say(q.same?name+' was already up to date':name+' updated'+(q.lost?'. '+many(q.lost,'wire')+' left loose':''))}],['Cancel']]);
+  const s=snap();defs.set(d.id,d);keep(s);ui();$('menu').hidden=true;say(name+' is in the bottom row. Drag it up');
+}
+// Which leg of the new version each old leg is: the same pin, or else one with the same name.
+function follow(a,b){const m=a.pins.map(p=>b.pins.findIndex(q=>q.u===p.u));return m.map((j,i)=>j<0?b.pins.findIndex((q,k)=>q.n===a.pins[i].n&&!m.includes(k)):j)}
+function update(old,doc){
+  const d=makeDef(old.name,doc,old.id);if(!d||!d.pins.length)return{bad:1};if(d.sig===old.sig)return{same:1};
+  const m=follow(old,d),loose=new Map(),move=t=>{
+    const e=by.get(t[0]);if(e.def!==old)return t;if(m[t[1]]>=0)return[t[0],m[t[1]]];
+    // That leg is gone. Leave the end of the wire where it was, on a node.
+    const k=t.join();if(!loose.has(k)){const p=at(t);loose.set(k,add('node',p.x,p.y).id)}return[loose.get(k),0]};
+  wires=wires.map(w=>({...w,a:move(w.a),b:move(w.b)}));
+  for(const e of els)if(e.def===old){const s=bits(e.in),q=bare({t:'ic',x:e.x,y:e.y,d:0,s:old.kinds===d.kinds?s:''},new Map([[0,d]]));e.def=d;e.in=q.in}
+  defs=new Map([...defs].map(([i,q])=>[i,q===old?d:q]));compile();return{lost:loose.size};
+}
+// Bring the ICs inside a circuit up to date too. Names already being worked on are skipped, so nothing loops.
+function deep(doc,seen){
+  let W=doc.wires;
+  const ics=(doc.ics||[]).map(q=>{
+    const s=!seen.has(q.name)&&read(SAVE+q.name),was=makeDef(q.name,q.doc),next=deep(s?s.doc:q.doc,new Set([...seen,q.name])),now=makeDef(q.name,next);
+    if(!was||!now||!now.pins.length)return q;
+    const m=follow(was,now),mine=new Set(doc.els.filter(e=>e.t==='ic'&&e.d===q.id).map(e=>e.id)),go=t=>mine.has(t[0])?[t[0],m[t[1]]??-1]:t;
+    W=W.map(w=>({a:go(w.a),b:go(w.b)})).filter(w=>w.a[1]>=0&&w.b[1]>=0);return{...q,doc:next};
+  });
+  return{...doc,wires:W,ics};
+}
+function refresh(){
+  const s=snap(),done=[],same=[],gone=[],bad=[];let lost=0;
+  for(const d of[...defs.values()]){
+    const f=read(SAVE+d.name),q=update(d,deep(f?.doc||d.doc,new Set([d.name,fileName])));
+    if(q.bad)bad.push(d.name);else if(!q.same){done.push(d.name);lost+=q.lost}else(f?same:gone).push(d.name);
+  }
+  keep(s);ui();
+  ask(done.length?'ICs refreshed':'Nothing to change',[done.length&&'Updated: '+done.join(', ')+'.',same.length&&'Already up to date: '+same.join(', ')+'.',gone.length&&'No saved copy found, left as is: '+gone.join(', ')+'.',bad.length&&'Saved copy has no pins or is too big, left as is: '+bad.join(', ')+'.',lost&&many(lost,'leg')+' no longer there. The wires were left loose in the same spot.'].filter(Boolean).join(' '),[['OK']]);
+}
+$('tool').onclick=()=>{const e=by.get(sel?.e);if(e?.t==='pin')ask('Name this pin','',[['Save',n=>{const s=snap();e.n=n.slice(0,12);keep(s);ui();say('Named '+e.n)}],['Cancel']],e.n)};
+
 function resume(){const w=read(WORK);if(!w||!unpack(w.doc))return false;fileName=typeof w.name==='string'?w.name:null;clean=w.changed?'':shape();return els.length>0}
 function opened(name,msg){fileName=name;clean=shape();ui();say(msg)}
 
@@ -381,63 +493,68 @@ function guard(next){if(!changed()||!els.length&&!fileName)next();else ask('Save
 function fresh(){unpack({els:[],wires:[]});opened(null,'New circuit')}
 
 async function toFile(){
-  const name=fileName||'circuit',f=new File([JSON.stringify(pack())],name.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.json',{type:'application/json'});
+  const name=fileName||'circuit',f=new File([JSON.stringify({name,...pack()})],name.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.json',{type:'application/json'});
   if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});say('Saved to a file');return}catch(e){if(e.name==='AbortError'){say('Cancelled');return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Saving '+f.name);
 }
 $('pick').onchange=async()=>{
   const f=$('pick').files[0];$('pick').value='';if(!f)return;let d=null;try{d=JSON.parse(await f.text())}catch{}
   if(!d||!Array.isArray(d.els)){ask('Could not open that','It is not a circuit saved from here.',[['OK']]);return}
+  if(forIC){bring(String(d.name||f.name.replace(/\.json$/i,'')).slice(0,60),d);return}
   guard(()=>{if(!unpack(d)){ask('Could not open that','It has no parts this simulator knows.',[['OK']]);return}$('menu').hidden=true;opened(null,'Opened '+f.name);clean='';ui()});
 };
 
 function fileMenu(){
   if(!$('info').hidden)info();
   const d=$('drop'),b=$('file').getBoundingClientRect();d.style.top=b.bottom+6+'px';
-  d.replaceChildren(...[['New',()=>guard(fresh)],['Open',openList],['Save',()=>save()],['Save a copy',()=>saveAs(null,fileName?fileName+' copy':'')],['Save to a file',toFile]].map(([n,f])=>{const q=document.createElement('button');q.textContent=n;q.onclick=()=>{shut();f()};return q}));
+  d.replaceChildren(...[['New',()=>guard(fresh)],['Open',openList],['Save',()=>save()],['Save a copy',()=>saveAs(null,fileName?fileName+' copy':'')],['Save to a file',toFile],['Import IC',()=>openList(true)],['Refresh ICs',refresh]].map(([n,f])=>{const q=document.createElement('button');q.textContent=n;q.disabled=n==='Refresh ICs'&&!defs.size;q.onclick=()=>{shut();f()};return q}));
   $('shade').hidden=d.hidden=false;
 }
-function openList(){
+let forIC=false;
+function openList(ic=false){
+  forIC=ic;
   const m=$('menu'),el=(t,x,c)=>{const q=document.createElement(t);if(x)q.textContent=x;if(c)q.className=c;return q};
-  m.replaceChildren(el('h2','Open'));m.hidden=false;m.scrollTop=0;
-  let all=[];try{all=Object.keys(localStorage).filter(k=>k.startsWith(SAVE)).map(k=>({n:k.slice(SAVE.length),...read(k)})).filter(q=>q.doc).sort((a,b)=>b.t-a.t)}catch{}
-  if(!all.length)m.append(el('p','Nothing saved yet. Circuits you save show up here.'));
+  m.replaceChildren(el('h2',ic?'Import an IC':'Open'));m.hidden=false;m.scrollTop=0;
+  let all=[];try{all=Object.keys(localStorage).filter(k=>k.startsWith(SAVE)).map(k=>({n:k.slice(SAVE.length),...read(k)})).filter(q=>q.doc&&!(ic&&q.n===fileName)).sort((a,b)=>b.t-a.t)}catch{}
+  if(!all.length)m.append(el('p',ic?'No other saved circuits yet. Build one with Pin parts for its legs, save it, and it shows up here.':'Nothing saved yet. Circuits you save show up here.'));
   for(const q of all){
-    const row=el('div','','item'),o=el('button',q.n),k=q.doc.els?.length||0,x=el('button','Delete','rm');
-    o.append(el('small',k+(k===1?' part, ':' parts, ')+new Date(q.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));
-    o.onclick=()=>guard(()=>{const d=read(SAVE+q.n);if(d&&unpack(d.doc)){m.hidden=true;opened(q.n,'Opened '+q.n)}else ask('Could not open '+q.n,'What was saved is damaged.',[['OK']])});
+    const row=el('div','','item'),o=el('button',q.n),k=q.doc.els?.length||0,pins=q.doc.els?.filter?.(e=>e.t==='pin').length||0,x=el('button','Delete','rm');
+    o.append(el('small',(ic?(pins?many(pins,'pin'):'No pins yet'):many(k,'part'))+', '+new Date(q.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));
+    o.onclick=()=>ic?bring(q.n,q.doc):guard(()=>{const d=read(SAVE+q.n);if(d&&unpack(d.doc)){m.hidden=true;opened(q.n,'Opened '+q.n)}else ask('Could not open '+q.n,'What was saved is damaged.',[['OK']])});
     x.setAttribute('aria-label','Delete '+q.n);
     x.onclick=()=>ask('Delete '+q.n+'?','This cannot be undone.',[['Delete',()=>{try{localStorage.removeItem(SAVE+q.n)}catch{}if(fileName===q.n){clean='';ui()}openList()}],['Keep it']]);
-    row.append(o,x);m.append(row);
+    row.append(o);if(!ic)row.append(x);m.append(row);
   }
   const b=(n,f)=>{const q=el('button',n,'alt');q.onclick=f;m.append(q)};
-  b('Open from a file',()=>$('pick').click());
-  b('Test circuits',()=>guard(()=>{m.hidden=true;undo=[];redo=[];loadTests();go(jumps[0]);opened(null,'Test circuits. Scroll down for more')}));
+  b(ic?'Import from a file':'Open from a file',()=>$('pick').click());
+  if(!ic)b('Test circuits',()=>guard(()=>{m.hidden=true;undo=[];redo=[];loadTests();go(jumps[0]);opened(null,'Test circuits. Scroll down for more')}));
   b('Close',()=>{m.hidden=true});
 }
 
 /* ---------- part buttons: drag to add, tap to look up ---------- */
+const named=t=>t.startsWith('ic:')?defs.get(+t.slice(3)).name:T[t].n;
 let grab=null;
 function grabbable(b,t){
-  b.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+  b.addEventListener('touchmove',e=>{if(!t.startsWith('ic:')||grab?.live)e.preventDefault()},{passive:false});
   b.addEventListener('pointerdown',e=>{if(grab)return;try{b.setPointerCapture(e.pointerId)}catch{}grab={id:e.pointerId,x:e.clientX,y:e.clientY}});
   b.addEventListener('pointermove',e=>{
     if(grab?.id!==e.pointerId)return;
     if(!grab.live){
-      if(!grab.far&&Math.hypot(e.clientX-grab.x,e.clientY-grab.y)>=MOVE){grab.far=1;info();say('Drag the '+T[t].n+' up onto the canvas')}
+      if(!grab.far&&Math.hypot(e.clientX-grab.x,e.clientY-grab.y)>=MOVE){grab.far=1;info();say('Drag the '+named(t)+' up onto the canvas')}
       if(!grab.far||ptr.size||!offPanel(e))return;
+      if(t.startsWith('ic:')&&count(els)+defs.get(+t.slice(3)).size>LIMIT){say('Too many parts to add that');return}
       // Off the panel: from here on it is an ordinary drag of a selected part.
       grab.live=1;cyc=null;const s=snap(),was=sel,w=world(pos(e)),q=add(t,grid(w.x),grid(w.y));sel={e:q.id};compile();ui();
       ptr.set(e.pointerId,pos(e));act={k:'move',e:q.id,dx:0,dy:0,s,was};
     }
-    moved(e);if(act&&!dead)say(offPanel(e)?'Placing '+T[t].n:'Let go here to cancel');
+    moved(e);if(act&&!dead)say(offPanel(e)?'Placing '+named(t):'Let go here to cancel');
   });
   const up=e=>{
     if(grab?.id!==e.pointerId)return;const q=grab;grab=null;
     if(!q.live){if(!q.far&&e.type==='pointerup')info(t);return}
     const mine=act&&!dead;
     if(mine&&!offPanel(e)){cancel();say('Cancelled')}
-    else if(mine){sel=null;say(T[t].n+' added')} // Locked straight away, so the next drag can pull a wire.
+    else if(mine){sel=null;say(named(t)+' added')} // Locked straight away, so the next drag can pull a wire.
     end(e);ui();
   };
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
@@ -451,6 +568,7 @@ const ABOUT={
   switch:'Tap it to turn it on, and it stays on until you tap it again.',
   clock:'Turns itself on and off forever: 15 steps on, then 15 steps off. At Normal speed that is half a second each.',
   lamp:'Lights up when its wire is on. It only shows the wire and never changes it.',
+  pin:'Becomes a leg when you use this circuit as an IC. Pins on the left side of the circuit become left legs, and the rest become right legs. Tap the pad to turn it on for testing, which is not carried into the IC. To name it, tap its name, then Rename.',
   node:'A point where wires join. Everything on it is one wire, so if any part of it is on, all of it is on. Use it to branch or bend a wire.',
   buffer:'Copies its input to its output, one step later. It only goes one way, so turning on the output side does not turn on the input side.',
   not:'Gives the opposite of its input, so it is on when nothing is connected.'+LATE,
@@ -469,6 +587,7 @@ function cases(t){
   if(f)return[[0,0],[0,1],[1,0],[1,1]].map(([a,b])=>[{v:[a,b,f(a,b)],o:f(a,b)},word(a)+', '+word(b),'gives '+word(f(a,b))]);
   if(t==='button')return[[{v:[0],o:0,a:0},'let go','off'],[{v:[1],o:1,a:1},'held down','on']];
   if(t==='switch')return[[{v:[0],on:0,a:0},'tapped off','stays off'],[{v:[1],on:1,a:1},'tapped on','stays on']];
+  if(t==='pin')return[[{v:[0,0],on:0,n:'A'},'pad off','wire off'],[{v:[1,1],on:1,n:'A'},'pad on','wire on']];
   if(t==='lamp')return[[{v:[0]},'wire off','dark'],[{v:[1]},'wire on','lit']];
   return[[{v:[0]},'nothing on','all off'],[{v:[1]},'any one on','all on']];
 }
@@ -476,13 +595,19 @@ function info(t){
   const m=$('info'),shut=!t||m.dataset.t===t&&!m.hidden;
   document.querySelectorAll('#parts button').forEach(b=>b.classList.toggle('open',!shut&&b.dataset.part===t));
   m.hidden=shut;if(shut)return;
-  m.dataset.t=t;$('iname').textContent=T[t].n;$('itext').textContent=ABOUT[t];
+  m.dataset.t=t;$('iname').textContent=named(t);const d=t.startsWith('ic:')&&defs.get(+t.slice(3)),used=d?els.filter(e=>e.def===d).length:0;
+  $('itext').textContent=d?'A copy of your saved circuit, with '+many(d.size,'part')+' inside. '+(used?'Used '+many(used,'time')+' here.':'Not used here yet.'):ABOUT[t];
+  $('irm').hidden=!d||used>0;$('irm').onclick=()=>{info();const s=snap();defs.delete(d.id);keep(s);ui();say(d.name+' removed')};
   m.style.bottom=$('parts').offsetHeight+8+'px';picture(t);
 }
 function picture(t){
   const k=$('idraw'),d=devicePixelRatio||1,W=k.parentNode.clientWidth-28,H=132,old=g;
   k.style.height=H+'px';k.width=W*d;k.height=H*d;g=k.getContext('2d');g.scale(d,d);g.fillStyle=COL.bg;g.fillRect(0,0,W,H);
   g.lineCap='round';g.textAlign='center';g.textBaseline='middle';
+  if(t.startsWith('ic:')){
+    const D=defs.get(+t.slice(3)),z=Math.min(1.1,(H-12)/D.shape.h,(W-12)/(D.shape.w+46));
+    g.translate(W/2,H/2);g.scale(z,z);part({t:'ic',def:D,x:0,y:0},()=>0);k.setAttribute('aria-label','Pins: '+D.pins.map(p=>p.n).join(', '));g=old;return;
+  }
   const text=(q,x,y,c)=>{g.fillStyle=c;g.font='14px system-ui,sans-serif';g.textAlign='center';g.fillText(q,x,y)};
   if(t==='clock'){
     const L=16,w=(W-L*2)/4;
@@ -504,11 +629,12 @@ function picture(t){
 $('iclose').onclick=()=>info();
 
 /* ---------- buttons ---------- */
-for(const r of[['button','switch','clock','lamp','node','buffer'],['not','and','or','xor','nand','nor','xnor']]){
+for(const r of[['button','switch','clock','lamp','node','pin','buffer'],['not','and','or','xor','nand','nor','xnor']]){
   const d=document.createElement('div');d.className='row';
   for(const t of r){const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);d.append(b)}
   $('parts').append(d);
 }
+{const d=document.createElement('div');d.className='row';d.id='ics';d.hidden=true;$('parts').append(d)}
 $('file').onclick=fileMenu;$('del').onclick=remove;
 SPEEDS.forEach(([n,v],i)=>$('speed').add(new Option(v?n+' ('+v+(v>1?' steps':' step')+' a second)':'Pause',i,i===speed,i===speed)));
 $('speed').onchange=()=>{speed=+$('speed').value;const[n,v]=SPEEDS[speed];$('speedname').textContent=n;$('speedbox').classList.toggle('paused',!v);if(!v)owed=0;say(v?'Speed: '+n.toLowerCase():'Paused. You can still build');$('speed').blur()};
@@ -520,6 +646,6 @@ let last=performance.now(),owed=0;
 function frame(t){animate((t-last)/1000);owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw()}requestAnimationFrame(frame)}
 compile();clean=shape();const back=resume();ui();say('Build '+BUILD+(back?'. Back where you left off':'. Drag parts up, tap one to look it up'));requestAnimationFrame(frame);
 // Read-only look inside, for automated checks.
-window.sim={state:()=>({els:els.map(e=>({...e,v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:val(w.a)})),view:{...view},sel,jumps,name:fileName,changed:changed()}),look:go};
+window.sim={state:()=>({els:els.map(({def,in:_,...e})=>({...e,ic:def?.name,pins:def?.pins.map(p=>p.n),at:kind({t:e.t,def}).p.map(p=>[p[1],p[2]]),v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:val(w.a)})),view:{...view},sel,jumps,name:fileName,changed:changed()}),look:go};
 }
 </script></body></html>
