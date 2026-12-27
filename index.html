@@ -6,7 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Logic Sim">
-<meta name="theme-color" content="#10231f">
+<meta name="theme-color" content="#1b3a33">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
@@ -68,7 +72,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <input id="pick" type="file" hidden>
 <script>
 {
-const BUILD=11,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
+const BUILD=12,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -510,13 +514,33 @@ const save=next=>fileName?write(fileName,next):saveAs(next);
 function guard(next){if(!changed()||!els.length&&!fileName)next();else ask('Save your changes first?',(fileName||'This circuit')+' has changes you have not saved.',[['Save',()=>save(next)],["Don't save",next],['Cancel']])}
 function fresh(){unpack({els:[],wires:[]});opened(null,'New circuit')}
 
-async function toFile(){
-  const name=fileName||'circuit',f=new File([JSON.stringify({name,...pack()})],name.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.json',{type:'application/json'});
+async function send(name,data){
+  const f=new File([JSON.stringify(data)],name.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.json',{type:'application/json'});
   if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});say('Saved to a file');return}catch(e){if(e.name==='AbortError'){say('Cancelled');return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Saving '+f.name);
 }
+const toFile=()=>send(fileName||'circuit',{name:fileName||'circuit',...pack()});
+const saved=()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith(SAVE)).map(k=>({n:k.slice(SAVE.length),...read(k)})).filter(q=>q.doc).sort((a,b)=>b.t-a.t)}catch{return[]}};
+function backUp(){
+  const all=saved().map(q=>({name:q.n,t:q.t,doc:q.doc}));
+  if(changed()&&els.length)all.push({name:(fileName||'Untitled')+' (unsaved)',t:Date.now(),doc:pack()});
+  if(!all.length){ask('Nothing to back up','There are no saved circuits yet.',[['OK']]);return}
+  send('Logic Sim backup',{app:'flexible-logic-sim',v:1,all});
+}
+// Adds everything in a backup. A different circuit with the same name is kept beside the one already here.
+function bringBack(all){
+  let n=0,had=0,full=false;
+  for(const q of all){
+    if(!q||!Array.isArray(q.doc?.els)||!Array.isArray(q.doc?.wires))continue;
+    const base=String(q.name||'Circuit').slice(0,60);let name=base,i=2,old,same=false;
+    while(old=read(SAVE+name)){if(JSON.stringify(old.doc)===JSON.stringify(q.doc)){same=true;break}name=base+' '+i++}
+    if(same)had++;else if(store(SAVE+name,{t:+q.t||Date.now(),doc:q.doc}))n++;else full=true;
+  }
+  openList(forIC);ask(full?'Not everything fit':n?'Backup added':'Nothing new in that backup',many(n,'circuit')+' added.'+(had?' '+many(had,'circuit')+' already here.':'')+(full?' This device would not store the rest.':''),[['OK']]);
+}
 $('pick').onchange=async()=>{
   const f=$('pick').files[0];$('pick').value='';if(!f)return;let d=null;try{d=JSON.parse(await f.text())}catch{}
+  if(Array.isArray(d?.all)){bringBack(d.all);return}
   if(!d||!Array.isArray(d.els)){ask('Could not open that','It is not a circuit saved from here.',[['OK']]);return}
   if(forIC){bring(String(d.name||f.name.replace(/\.json$/i,'')).slice(0,60),d);return}
   guard(()=>{if(!unpack(d)){ask('Could not open that','It has no parts this simulator knows.',[['OK']]);return}$('menu').hidden=true;opened(null,'Opened '+f.name);clean='';ui()});
@@ -525,15 +549,26 @@ $('pick').onchange=async()=>{
 function fileMenu(){
   if(!$('info').hidden)info();
   const d=$('drop'),b=$('file').getBoundingClientRect();d.style.top=b.bottom+6+'px';
-  d.replaceChildren(...[['New',()=>guard(fresh)],['Open',openList],['Save',()=>save()],['Save a copy',()=>saveAs(null,fileName?fileName+' copy':'')],['Save to a file',toFile],['Import IC',()=>openList(true)],['Refresh ICs',refresh]].map(([n,f])=>{const q=document.createElement('button');q.textContent=n;q.disabled=n==='Refresh ICs'&&!defs.size;q.onclick=()=>{shut();f()};return q}));
+  d.replaceChildren(...[['New',()=>guard(fresh)],['Open',openList],['Save',()=>save()],['Save a copy',()=>saveAs(null,fileName?fileName+' copy':'')],['Save to a file',toFile],['Import IC',()=>openList(true)],['Refresh ICs',refresh],...newer?[['Update to Build '+newer,getUpdate]]:[]].map(([n,f])=>{const q=document.createElement('button');q.textContent=n;q.disabled=n==='Refresh ICs'&&!defs.size;q.onclick=()=>{shut();f()};return q}));
   $('shade').hidden=d.hidden=false;
+}
+// Works offline from a stored copy, and offers a new build when there is one.
+let newer=0;
+const getUpdate=()=>{keepWork();location.reload()};
+async function lookForUpdate(){
+  try{const q=await fetch('index.html',{cache:'no-store'}),n=+(await q.text()).match(/BUILD=(\d+)/)?.[1];
+    if(n>BUILD&&n!==newer){newer=n;say('Build '+n+' is ready. Update from the File menu')}}catch{}
+}
+if(location.protocol.startsWith('http')){
+  navigator.serviceWorker?.register('sw.js').catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)lookForUpdate()});
 }
 let forIC=false;
 function openList(ic=false){
   forIC=ic;
   const m=$('menu'),el=(t,x,c)=>{const q=document.createElement(t);if(x)q.textContent=x;if(c)q.className=c;return q};
   m.replaceChildren(el('h2',ic?'Import an IC':'Open'));m.hidden=false;m.scrollTop=0;
-  let all=[];try{all=Object.keys(localStorage).filter(k=>k.startsWith(SAVE)).map(k=>({n:k.slice(SAVE.length),...read(k)})).filter(q=>q.doc&&!(ic&&q.n===fileName)).sort((a,b)=>b.t-a.t)}catch{}
+  const all=saved().filter(q=>!(ic&&q.n===fileName));
   if(!all.length)m.append(el('p',ic?'No other saved circuits yet. Build one with Pin parts for its legs, save it, and it shows up here.':'Nothing saved yet. Circuits you save show up here.'));
   for(const q of all){
     const row=el('div','','item'),o=el('button',q.n),k=q.doc.els?.length||0,pins=q.doc.els?.filter?.(e=>e.t==='pin').length||0,x=el('button','Delete','rm');
@@ -545,6 +580,7 @@ function openList(ic=false){
   }
   const b=(n,f)=>{const q=el('button',n,'alt');q.onclick=f;m.append(q)};
   b(ic?'Import from a file':'Open from a file',()=>$('pick').click());
+  if(!ic)b('Back up all circuits to a file',backUp);
   if(!ic)b('Test circuits',()=>guard(()=>{m.hidden=true;undo=[];redo=[];loadTests();go(jumps[0]);opened(null,'Test circuits. Scroll down for more')}));
   b('Close',()=>{m.hidden=true});
 }
