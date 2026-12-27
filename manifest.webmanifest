@@ -1,6 +1,6 @@
 {
- "name": "Logic Sim",
- "short_name": "Logic Sim",
+ "name": "Flexible Logic Simulator",
+ "short_name": "Flexible Logic Simulator",
  "description": "A phone-first logic simulator",
  "id": "./",
  "start_url": "./",
