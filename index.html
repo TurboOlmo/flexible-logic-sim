@@ -28,9 +28,9 @@ button:focus-visible{outline:2px solid #5cc8ff}
 .two{flex:1.25;font:600 13px/16px system-ui,sans-serif;white-space:nowrap}.two small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}
 #fname{display:inline-block;vertical-align:top;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 #file::after{content:"";display:inline-block;margin:6px 0 0 5px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0;vertical-align:top}
-#tool{position:absolute;left:0;right:0;width:290px;margin:auto;display:flex;gap:8px;padding:6px;border-radius:10px;background:#1b3a33;border:2px solid #5cc8ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#tool,#group{position:absolute;left:0;right:0;width:290px;margin:auto;display:flex;gap:8px;padding:6px;border-radius:10px;background:#1b3a33;border:2px solid #5cc8ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 #io{flex:2;display:flex;border-radius:6px;background:#10231f}#io button{background:none;color:#b9d3ca}#io button.is{background:#5cc8ff;color:#10231f}
-#tool[hidden],#irm[hidden]{display:none}
+#group{align-items:center}#group span{flex:1.2;text-align:center;font-weight:600}#group[hidden],#tool[hidden],#irm[hidden]{display:none}
 #ics{overflow-x:auto;touch-action:pan-x}#ics button{flex:0 0 auto;min-width:64px;max-width:150px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#0a1512;border:2px solid #9fbdb3;touch-action:pan-x}#ics button.open{border-color:#5cc8ff}
 #irm{width:100%;margin-top:10px}#drop button:disabled{opacity:.35}
 #shade{position:absolute;inset:0;background:rgba(0,0,0,.35)}#shade[hidden],#drop[hidden],#ask[hidden]{display:none}
@@ -64,6 +64,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <canvas id="c" aria-label="Circuit"></canvas>
 <div id="parts"></div>
 <div id="info" role="dialog" aria-labelledby="iname" hidden><button id="iclose">Close</button><h2 id="iname"></h2><p id="itext"></p><canvas id="idraw" role="img"></canvas><p id="ifoot">To add one, drag it up from its button.</p><button id="irm" hidden>Remove from this circuit</button></div>
+<div id="group" hidden><span id="gcount"></span><button id="dup">Duplicate</button></div>
 <div id="tool" hidden><button id="ren">Rename</button><div id="io" role="group" aria-label="Pin direction"><button data-io="in">Input</button><button data-io="out">Output</button></div></div>
 <div id="menu" hidden></div>
 <div id="shade" hidden></div>
@@ -72,7 +73,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <input id="pick" type="file" hidden>
 <script>
 {
-const BUILD=13,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
+const BUILD=14,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -149,27 +150,42 @@ function restore(s){
   els=d.els.map(p=>{const e={id:p.id,...bare(p,defs)},q=by.get(p.id);if(q){e.o=q.o;e.on=q.on;e.a=q.a;if(q.in&&q.def===e.def)e.in=q.in}return e});
   wires=d.wires;labels=d.labels;compile();if(sel&&!alive(sel))sel=null;ui();
 }
-const alive=s=>s.w?wires.some(w=>w.id===s.w):by.has(s.e);
+// A selection is one part {e}, one wire {w}, or a group of parts {m}. Wires between grouped parts go with them.
+const alive=s=>s.m?(s.m=s.m.filter(i=>by.has(i))).length>0:s.w?wires.some(w=>w.id===s.w):by.has(s.e);
+const pick=l=>l.length>1?{m:l}:l.length?{e:l[0]}:null;
 function keep(s){if(s.h===shape())return;undo.push(s);if(undo.length>200)undo.shift();redo=[];ui()}
 function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('del').disabled=!sel;dirty=true;title();icRow();
-  const p=sel?.e&&by.get(sel.e);$('tool').hidden=p?.t!=='pin';document.querySelectorAll('#io button').forEach(b=>{const y=b.dataset.io===p?.io;b.classList.toggle('is',y);b.setAttribute('aria-pressed',y)});if(p){ // Keep the bar on the other half of the screen from the pin.
-    const low=p.y*view.s+view.y>c.clientHeight/2;$('tool').style.top=low?$('top').offsetHeight+8+'px':'auto';$('tool').style.bottom=low?'auto':$('parts').offsetHeight+8+'px'}
+  const p=sel?.e&&by.get(sel.e);$('tool').hidden=p?.t!=='pin';document.querySelectorAll('#io button').forEach(b=>{const y=b.dataset.io===p?.io;b.classList.toggle('is',y);b.setAttribute('aria-pressed',y)});
+  const m=!p&&sel?.m&&act?.k!=='box'?sel.m.map(i=>by.get(i)).filter(Boolean):null;$('group').hidden=!m;if(m)$('gcount').textContent=m.length+' selected';
+  const bar=m?$('group'):$('tool');
+  if(m||p){ // Keep the bar on the other half of the screen from what is selected.
+    const y=m?m.reduce((n,e)=>n+e.y,0)/m.length:p.y,low=y*view.s+view.y>c.clientHeight/2;bar.style.top=low?$('top').offsetHeight+8+'px':'auto';bar.style.bottom=low?'auto':$('parts').offsetHeight+8+'px'}
   soon()}
 const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid();e.io='in'}else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
 const link=(a,b)=>{const w={id:nextId++,a,b};wires.push(w);return w};
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const linked=(a,b)=>wires.some(w=>same(w.a,a)&&same(w.b,b)||same(w.a,b)&&same(w.b,a));
 function split(id,p){const w=wires.find(w=>w.id===id),n=add('node',p.x,p.y);wires=wires.filter(q=>q!==w);link(w.a,[n.id,0]);link([n.id,0],w.b);return n}
+function drop(e){
+  const mine=wires.filter(w=>w.a[0]===e.id||w.b[0]===e.id);
+  els=els.filter(q=>q!==e);wires=wires.filter(w=>!mine.includes(w));
+  // Deleting a bend in a wire puts the wire back.
+  if(e.t==='node'&&mine.length===2){const[a,b]=mine.map(w=>w.a[0]===e.id?w.b:w.a);if(!same(a,b)&&!linked(a,b))link(a,b)}
+}
 function remove(){
-  if(!sel)return;const s=snap();
+  if(!sel)return;const s=snap(),n=sel.m?.length;
   if(sel.w)wires=wires.filter(w=>w.id!==sel.w);
-  else{
-    const e=by.get(sel.e),mine=wires.filter(w=>w.a[0]===e.id||w.b[0]===e.id);
-    els=els.filter(q=>q!==e);wires=wires.filter(w=>!mine.includes(w));
-    // Deleting a bend in a wire puts the wire back.
-    if(e.t==='node'&&mine.length===2){const[a,b]=mine.map(w=>w.a[0]===e.id?w.b:w.a);if(!same(a,b)&&!linked(a,b))link(a,b)}
-  }
-  sel=null;compile();keep(s);ui();say('Deleted');
+  // Parts first, so bends between them lose their wires instead of joining them up again.
+  else (sel.m||[sel.e]).map(i=>by.get(i)).sort((a,b)=>(a.t==='node')-(b.t==='node')).forEach(drop);
+  sel=null;cyc=null;compile();keep(s);ui();say(n?n+' deleted':'Deleted');
+}
+function duplicate(){
+  if(!sel?.m)return;const from=sel.m.map(i=>by.get(i));
+  if(count(els)+count(from)>LIMIT){say('Too many parts to add that');return}
+  const s=snap(),to=new Map();
+  for(const e of from){const q={...bare(plain(e),defs),id:nextId++,x:e.x+SNAP*2,y:e.y+SNAP*2};if(q.t==='pin'){q.n=freeName();q.u=uid()}els.push(q);to.set(e.id,q.id)}
+  for(const w of [...wires])if(to.has(w.a[0])&&to.has(w.b[0]))link([to.get(w.a[0]),w.a[1]],[to.get(w.b[0]),w.b[1]]);
+  sel={m:[...to.values()]};cyc=null;compile();keep(s);ui();say('Copied '+from.length+'. Drag any of them to move the copy');
 }
 
 /* ---------- geometry ---------- */
@@ -197,8 +213,21 @@ function aim(from,p){
 const ptr=new Map();let act=null,pinch=null,dead=false,face=null,faceT=0;
 const pos=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 const two=()=>{const[a,b]=[...ptr.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}};
-function letGo(){clearTimeout(faceT);if(face){face.held=false;face=null}}
+function letGo(){clearTimeout(faceT);clearTimeout(holdT);if(face){face.held=false;face=null}}
 function cancel(){letGo();if(act?.s)restore(act.s);if(act?.was!==undefined)sel=act.was;act=null;ui()}
+// Is a finger here on something already selected?
+const over=(e,w)=>e&&(kind(e).w?Math.abs(w.x-e.x)<=kind(e).w/2&&Math.abs(w.y-e.y)<=kind(e).h/2:Math.hypot(w.x-e.x,w.y-e.y)<START/view.s);
+const held=w=>(sel?.m||[sel?.e]).some(i=>over(by.get(i),w));
+// Holding still selects with a box, but only where a drag would otherwise have moved the view.
+let holdT=0;const HOLD=400;
+function box0(){
+  if(act?.k!=='wait'||dead||ptr.size!==1)return;
+  act={k:'box',a:act.w,b:act.w,p:act.p,was:sel};sel=null;cyc=null;ui();say('Drag to select');
+}
+function boxed(){
+  const[x0,x1]=[act.a.x,act.b.x].sort((a,b)=>a-b),[y0,y1]=[act.a.y,act.b.y].sort((a,b)=>a-b);
+  sel=pick(els.filter(e=>e.x>=x0&&e.x<=x1&&e.y>=y0&&e.y<=y1).map(e=>e.id));
+}
 function push(e){face=e;e.held=true;e.until=tick+3}
 c.addEventListener('pointerdown',e=>{
   try{c.setPointerCapture(e.pointerId)}catch{}
@@ -208,13 +237,13 @@ c.addEventListener('pointerdown',e=>{
   if(ptr.size>2||dead)return;
   act={k:'wait',p,w:world(p)};
   const b=hitBody(act.w);if(b?.t==='button'&&onFace(b,act.w))faceT=setTimeout(()=>{if(by.get(b.id)===b)push(b)},90);
+  else if(!held(act.w)&&!hitPin(act.w,START)&&(b||!hitWire(act.w,TOWIRE)))holdT=setTimeout(box0,HOLD);
 });
 function begin(){
   cyc=null;
   const w=act.w,b=hitBody(w),picked=sel?.e&&by.get(sel.e);letGo();
-  const near=picked&&kind(picked).w===0&&Math.hypot(w.x-picked.x,w.y-picked.y)<START/view.s;
-  const inside=picked&&Math.abs(w.x-picked.x)<=kind(picked).w/2&&Math.abs(w.y-picked.y)<=kind(picked).h/2;
-  if(picked&&(inside||near)){act={k:'move',e:picked.id,dx:picked.x-w.x,dy:picked.y-w.y,s:snap()};return}
+  if(sel?.m&&held(w)){act={k:'move',w,m:sel.m.map(i=>by.get(i)).map(e=>({i:e.id,x:e.x,y:e.y})),s:snap()};return}
+  if(over(picked,w)){act={k:'move',e:picked.id,dx:picked.x-w.x,dy:picked.y-w.y,s:snap()};return}
   const own=sel?.w&&b&&hitWires(w,START).find(h=>h.id===sel.w);
   const t=!own&&hitPin(w,START);
   if(t){act={k:'wire',from:t,p:w,to:null};return}
@@ -230,6 +259,11 @@ function moved(e){
   if(act.k==='wait'){if(Math.hypot(p.x-act.p.x,p.y-act.p.y)<MOVE)return;begin()}
   const w=world(p);
   if(act.k==='pan'){view.x=p.x-act.x;view.y=p.y-act.y}
+  else if(act.k==='box'){
+    if(!act.go&&Math.hypot(p.x-act.p.x,p.y-act.p.y)<MOVE)return;
+    act.go=1;act.b=w;boxed();const n=sel?.m?.length||(sel?1:0);say(n?n+' selected':'Drag over the parts you want');
+  }
+  else if(act.k==='move'&&act.m){const x=grid(w.x-act.w.x),y=grid(w.y-act.w.y);for(const q of act.m){const e=by.get(q.i);e.x=q.x+x;e.y=q.y+y}say('Moving '+act.m.length+' together')}
   else if(act.k==='move'){const q=by.get(act.e);q.x=grid(w.x+act.dx);q.y=grid(w.y+act.dy);say(act.fresh?'New node on the wire':q.t==='pin'?label(q)+': '+place(q):'Moving '+label(q))}
   else if(act.k==='wire'){act.p=w;const a=aim(act.from,w);act.to=a&&!a.no?a:null;say(act.to?'Release to connect to '+a.n:a?.no||'Not connected. Letting go drops it')}
   dirty=true;
@@ -265,8 +299,11 @@ function end(e){
     else if(act.k==='wire'){const o=act.to;
       if(o){const s=snap(),t=o.t||[split(o.w,o).id,0];link(act.from,t);compile();keep(s);say('Connected')}else say('Wire dropped')}
     else if(act.k==='move'){compile();keep(act.s)}
+    else if(act.k==='box'){const q=act;act=null;
+      if(!q.go){sel=q.was;tap(q.a)}
+      else{ui();say(sel?.m?sel.m.length+' selected. Drag any of them to move them all':sel?label(by.get(sel.e))+' selected. Drag to move it':'Nothing in the box')}}
   }
-  letGo();act=null;if(ptr.size<2)pinch=null;if(!ptr.size)dead=false;dirty=true;
+  const bar=act?.k==='move';letGo();act=null;if(ptr.size<2)pinch=null;if(!ptr.size)dead=false;if(bar)ui();dirty=true;
 }
 c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
 for(const t of['touchstart','touchmove','touchend'])c.addEventListener(t,e=>e.preventDefault(),{passive:false});
@@ -338,13 +375,19 @@ function draw(){
   if(s>12)for(let x=((view.x%s)+s)%s;x<W;x+=s)for(let y=((view.y%s)+s)%s;y<H;y+=s)g.fillRect(x-1,y-1,2,2);
   g.translate(view.x,view.y);g.scale(view.s,view.s);g.lineCap='round';g.textBaseline='middle';
   g.textAlign='left';g.fillStyle=COL.dim;labels.forEach(l=>{g.font='600 17px system-ui,sans-serif';g.fillText(l.n,l.x,l.y);g.font='14px system-ui,sans-serif';g.fillText(l.d,l.x,l.y+21)});
+  const group=new Set(sel?.m);
   const wire=w=>{const k=curve(at(w.a),at(w.b));
-    if(sel?.w===w.id){path(k);g.lineWidth=11;g.strokeStyle=COL.sel;g.stroke()}
+    if(sel?.w===w.id||group.has(w.a[0])&&group.has(w.b[0])){path(k);g.lineWidth=11;g.strokeStyle=COL.sel;g.stroke()}
     path(k);g.lineWidth=6.5;g.strokeStyle=COL.bg;g.stroke();path(k);g.lineWidth=3.5;g.strokeStyle=val(w.a)?COL.on:COL.off;g.stroke()};
   wires.forEach(wire);
   g.textAlign='center';
-  for(const e of els)part(e,i=>nets[e.k[i]],sel?.e===e.id);
+  for(const e of els)part(e,i=>nets[e.k[i]],sel?.e===e.id||group.has(e.id));
   if(sel?.w)wire(wires.find(w=>w.id===sel.w));
+  if(act?.k==='box'){
+    // Before it is dragged, a square around the finger shows the hold has registered.
+    const z=30/view.s,[a,b]=act.go?[act.a,act.b]:[{x:act.a.x-z,y:act.a.y-z},{x:act.a.x+z,y:act.a.y+z}];
+    g.beginPath();g.rect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));g.fillStyle='rgba(92,200,255,.16)';g.fill();g.lineWidth=2/view.s;g.strokeStyle=COL.sel;g.stroke();
+  }
   if(act?.k==='wire'){const a=at(act.from),o=act.to,b=o?(o.t?at(o.t):{x:o.x,y:o.y,d:0}):{...act.p,d:0},z=1/view.s;
     path(curve(a,b));g.lineWidth=5;g.strokeStyle=o?COL.off:COL.drop;g.stroke();
     // Big ring, so the target shows around a fingertip.
@@ -487,6 +530,7 @@ function refresh(){
 }
 document.querySelectorAll('#io button').forEach(b=>b.onclick=()=>{
   const e=by.get(sel?.e);if(e?.t!=='pin')return;const s=snap();e.io=b.dataset.io;compile();keep(s);ui();say(label(e)+': '+place(e))});
+$('dup').onclick=duplicate;
 $('ren').onclick=()=>{const e=by.get(sel?.e);if(e?.t==='pin')ask('Name this pin','',[['Save',n=>{const s=snap();e.n=n.slice(0,12);keep(s);ui();say('Named '+e.n)}],['Cancel']],e.n)};
 
 function resume(){const w=read(WORK);if(!w||!unpack(w.doc))return false;fileName=typeof w.name==='string'?w.name:null;clean=w.changed?'':shape();return els.length>0}
