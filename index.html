@@ -28,10 +28,10 @@ button:focus-visible{outline:2px solid #5cc8ff}
 .two{flex:1.25;font:600 13px/16px system-ui,sans-serif;white-space:nowrap}.two small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}
 #fname{display:inline-block;vertical-align:top;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 #file::after{content:"";display:inline-block;margin:6px 0 0 5px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0;vertical-align:top}
-#tool,#group{position:absolute;left:0;right:0;width:290px;margin:auto;display:flex;gap:8px;padding:6px;border-radius:10px;background:#1b3a33;border:2px solid #5cc8ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#tool,#group,#sizes{position:absolute;left:0;right:0;width:290px;margin:auto;display:flex;gap:8px;padding:6px;border-radius:10px;background:#1b3a33;border:2px solid #5cc8ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 #io{flex:2;display:flex;border-radius:6px;background:#10231f}#io button{background:none;color:#b9d3ca}#io button.is{background:#5cc8ff;color:#10231f}
-#group{align-items:center}#group span{flex:1.2;text-align:center;font-weight:600}#group[hidden],#dup[hidden],#tool[hidden],#irm[hidden]{display:none}
-#ics{overflow-x:auto;touch-action:pan-x}#ics button{flex:0 0 auto;min-width:64px;max-width:150px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#0a1512;border:2px solid #9fbdb3;touch-action:pan-x}#ics button.open{border-color:#5cc8ff}
+#sizes{align-items:center}#sizes span{flex:.6;text-align:center;font-weight:600}#sizes[hidden]{display:none}.seg{flex:3;display:flex;border-radius:6px;background:#10231f}.seg button{background:none;color:#b9d3ca;font-size:15px}.seg button.is{background:#5cc8ff;color:#10231f}#group{align-items:center}#group span{flex:1.2;text-align:center;font-weight:600}#group[hidden],#dup[hidden],#tool[hidden],#irm[hidden]{display:none}
+#ics{overflow-x:auto;touch-action:pan-x}#ics button{flex:0 0 auto;min-width:64px;max-width:150px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:pan-x}#ics .ic{background:#0a1512;border:2px solid #9fbdb3}#ics .ic.open{border-color:#5cc8ff}
 #irm{width:100%;margin-top:10px}#drop button:disabled{opacity:.35}
 #shade{position:absolute;inset:0;background:rgba(0,0,0,.35)}#shade[hidden],#drop[hidden],#ask[hidden]{display:none}
 #drop{position:absolute;left:8px;width:220px;background:#1b3a33;border:2px solid #5cc8ff;border-radius:10px;padding:6px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
@@ -65,6 +65,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <canvas id="c" aria-label="Circuit"></canvas>
 <div id="parts"><div id="bin">Let go to remove</div></div>
 <div id="info" role="dialog" aria-labelledby="iname" hidden><button id="iclose">Close</button><h2 id="iname"></h2><canvas id="idraw" role="img"></canvas><p id="itext"></p><p id="ifoot">To add one, drag it up from its button.</p><button id="irm" hidden>Remove from this circuit</button></div>
+<div id="sizes" hidden><span>Lines</span><div class="seg" role="group" aria-label="Number of lines"><button data-z="2">2</button><button data-z="4">4</button><button data-z="8">8</button><button data-z="16">16</button></div></div>
 <div id="group" hidden><span id="gcount"></span><button id="dup">Duplicate</button></div>
 <div id="tool" hidden><button id="ren">Rename</button><div id="io" role="group" aria-label="Pin direction"><button data-io="in">Input</button><button data-io="out">Output</button></div></div>
 <div id="menu" hidden></div>
@@ -74,7 +75,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <input id="pick" type="file" hidden>
 <script>
 {
-const BUILD=17,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
+const BUILD=18,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -92,12 +93,23 @@ const T={
   xor:{n:'XOR',w:64,h:60,p:TWO,f:(a,b)=>a^b},
   nand:{n:'NAND',w:64,h:60,p:TWO,f:(a,b)=>1-(a&b)},
   nor:{n:'NOR',w:64,h:60,p:TWO,f:(a,b)=>1-(a|b)},
-  xnor:{n:'XNOR',w:64,h:60,p:TWO,f:(a,b)=>1-(a^b)}
+  xnor:{n:'XNOR',w:64,h:60,p:TWO,f:(a,b)=>1-(a^b)},
+  // e.z is how many lines these have. A demux keeps which line it is sending to, counted from 1, or 0 for none.
+  mux:{n:'Mux',long:'Multiplexer',f:e=>nets[e.k[aimed(e,e.z)]]},
+  demux:{n:'Demux',long:'Demultiplexer',f:e=>nets[e.k[0]]?aimed(e,1)+1:0}
 };
+const SIZES=[2,4,8,16],MUX={},DEMUX={};
+for(const z of SIZES){
+  const S=Array.from({length:Math.log2(z)},(_,i)=>'S'+2**i),D=Array.from({length:z},(_,i)=>''+i);
+  const make=(n,L,R)=>{const w=108,h=Math.max(L.length,R.length)*36+28,legs=(l,t,x)=>l.map((q,i)=>[t,x,i*36+42-h/2,q]);return{n,w,h,p:[...legs(L,'in',-w/2-14),...legs(R,'out',w/2+14)]}};
+  MUX[z]=make('Mux',[...D,...S],['Out']);DEMUX[z]=make('Demux',['In',...S],D);
+}
+// The line picked by the select legs, which start at leg i.
+const aimed=(e,i)=>{let a=0;for(let b=0;1<<b<e.z;b++)a|=nets[e.k[i+b]]<<b;return a};
 // An IC gets its size and legs from the circuit inside it.
 // An output pin is the same part with its leg on the left.
 const OUT={...T.pin,p:[['pin',-46,0,'']]};
-const kind=e=>e.t==='ic'?e.def.shape:e.t==='pin'&&e.io==='out'?OUT:T[e.t];
+const kind=e=>e.t==='ic'?e.def.shape:e.t==='pin'&&e.io==='out'?OUT:e.t==='mux'?MUX[e.z]:e.t==='demux'?DEMUX[e.z]:T[e.t];
 const label=e=>e.t==='pin'?'Pin '+e.n:kind(e).n;
 const SPEEDS=[['Paused',0],['Very slow',1],['Slow',4],['Normal',30],['Fast',600]];
 let els=[],wires=[],labels=[],nextId=1,sel=null,view={x:0,y:0,s:1},dirty=true,speed=3,tick=0;
@@ -133,7 +145,7 @@ function compile(){
 }
 function drive(){
   nets.fill(0);const go=[];
-  for(const e of leaves)if(e.o&&!nets[e.q]){nets[e.q]=1;go.push(e.q)}
+  for(const e of leaves)if(e.o){const q=e.t==='demux'?e.k[Math.log2(e.z)+e.o]:e.q;if(!nets[q]){nets[q]=1;go.push(q)}}
   while(go.length)for(const n of feeds[go.pop()]||[])if(!nets[n]){nets[n]=1;go.push(n)}
 }
 // A wire is on if either end is, even when the output on it is off.
@@ -143,7 +155,7 @@ function step(){
   tick++;let ch=false;
   for(const e of leaves){
     const f=T[e.t].f;let n=e.o;
-    if(f)n=f(nets[e.k[0]],nets[e.k[1]]);
+    if(e.z)n=f(e);else if(f)n=f(nets[e.k[0]],nets[e.k[1]]);
     else if(e.t==='clock')n=Math.floor(tick/15)&1;
     else if(e.t==='button')n=e.held||tick<(e.until||0)?1:0;
     else if(e.t==='switch'||e.t==='pin')n=e.on?1:0;
@@ -152,12 +164,12 @@ function step(){
   if(ch){drive();dirty=true}
 }
 // A freshly loaded circuit settles one gate at a time, so latches pick a state.
-function settle(){for(let i=0;i<60;i++){let ch=false;for(const e of leaves){const f=T[e.t].f;if(!f)continue;const n=f(nets[e.k[0]],nets[e.k[1]]);if(n!==e.o){e.o=n;drive();ch=true}}if(!ch)break}}
+function settle(){for(let i=0;i<60;i++){let ch=false;for(const e of leaves){const f=T[e.t].f;if(!f)continue;const n=e.z?f(e):f(nets[e.k[0]],nets[e.k[1]]);if(n!==e.o){e.o=n;drive();ch=true}}if(!ch)break}}
 
 /* ---------- editing ---------- */
-const bits=l=>l.map(q=>q.in?bits(q.in):(q.o?1:0)+(q.on?2:0)).join('');
-const plain=e=>({id:e.id,t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0,...e.t==='pin'&&{n:e.n,u:e.u,io:e.io},...e.in&&{d:e.def.id,s:bits(e.in)}});
-const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y,e.n,e.io,e.def?.rev]),wires.map(w=>[w.a,w.b]),labels,[...defs.values()].map(d=>d.rev)]);
+const bits=l=>l.map(q=>q.in?bits(q.in):q.t==='demux'?q.o.toString(36):(q.o?1:0)+(q.on?2:0)).join('');
+const plain=e=>({id:e.id,t:e.t,x:e.x,y:e.y,o:e.t==='demux'?e.o:e.o?1:0,on:e.on?1:0,...e.z&&{z:e.z},...e.t==='pin'&&{n:e.n,u:e.u,io:e.io},...e.in&&{d:e.def.id,s:bits(e.in)}});
+const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y,e.n,e.io,e.def?.rev,e.z]),wires.map(w=>[w.a,w.b]),labels,[...defs.values()].map(d=>d.rev)]);
 const snap=()=>({j:JSON.stringify({els:els.map(plain),wires,labels}),h:shape(),defs:[...defs.values()]});
 function restore(s){
   const d=JSON.parse(s.j);defs=new Map(s.defs.map(q=>[q.id,q]));
@@ -173,11 +185,12 @@ function keep(s){if(s.h===shape())return;undo.push(s);if(undo.length>200)undo.sh
 function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('del').disabled=!sel;dirty=true;title();icRow();
   const p=sel?.e&&by.get(sel.e);$('tool').hidden=p?.t!=='pin';document.querySelectorAll('#io button').forEach(b=>{const y=b.dataset.io===p?.io;b.classList.toggle('is',y);b.setAttribute('aria-pressed',y)});
   const m=!p&&sel?.m&&act?.k!=='box'?sel.m.map(i=>by.get(i)).filter(Boolean):null;$('group').hidden=!m;if(m){$('gcount').textContent=tally()+' selected';$('dup').hidden=!m.length}
-  const bar=m?$('group'):$('tool');
+  $('sizes').hidden=!p?.z;document.querySelectorAll('#sizes button').forEach(b=>{const y=+b.dataset.z===p?.z;b.classList.toggle('is',y);b.setAttribute('aria-pressed',y)});
+  const bar=m?$('group'):p?.z?$('sizes'):$('tool');
   if(m||p){ // Keep the bar on the other half of the screen from what is selected.
     const ys=m?[...m.map(e=>e.y),...(sel.ws||[]).flatMap(i=>{const w=wires.find(w=>w.id===i);return w?[at(w.a).y,at(w.b).y]:[]})]:[p.y],y=ys.reduce((n,v)=>n+v,0)/(ys.length||1),low=y*view.s+view.y>c.clientHeight/2;bar.style.top=low?$('top').offsetHeight+8+'px':'auto';bar.style.bottom=low?'auto':$('parts').offsetHeight+8+'px'}
   soon()}
-const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid();e.io='in'}else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
+const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid();e.io='in'}else if(t==='mux'||t==='demux')e.z=4;else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
 const link=(a,b)=>{const w={id:nextId++,a,b};wires.push(w);return w};
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const linked=(a,b)=>wires.some(w=>same(w.a,a)&&same(w.b,b)||same(w.a,b)&&same(w.b,a));
@@ -389,10 +402,15 @@ function part(e,v,on){const D=kind(e),x=e.x-D.w/2,y=e.y-D.h/2;g.textAlign='cente
       const lit=e.t==='lamp'?v(0):e.t==='switch'||e.t==='button'?0:e.o;
       box(x,y,D.w,D.h,e.t==='lamp'?24:7);g.fillStyle=lit&&(e.t==='lamp'||e.t==='clock')?COL.on:e.t==='lamp'?'#3c5a52':COL.block;g.fill();
       if(on){g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
-      if(e.t==='ic'){
+      if(e.t==='ic'||e.z){
         box(x,y,D.w,D.h,7);g.fillStyle='#0a1512';g.fill();g.lineWidth=on?4:2;g.strokeStyle=on?COL.sel:'#9fbdb3';g.stroke();
         g.fillStyle=COL.block;g.font='600 14px system-ui,sans-serif';g.fillText(D.n,e.x,y+15);
         g.font='13px system-ui,sans-serif';for(const p of D.p){g.textAlign=p[1]<0?'left':'right';g.fillText(p[3],e.x+(p[1]<0?8-D.w/2:D.w/2-8),e.y+p[2]+1)}
+        if(e.z){ // Show which line is picked right now.
+          const s0=e.t==='mux'?e.z:1;let a=0;for(let b=0;1<<b<e.z;b++)a|=(v(s0+b)?1:0)<<b;
+          const from=e.t==='mux'?a:0,to=e.t==='mux'?D.p.length-1:Math.log2(e.z)+1+a,A=D.p[from],B=D.p[to],x0=e.x-(e.t==='mux'?28:26),x1=e.x+(e.t==='mux'?20:28);
+          g.beginPath();g.moveTo(x0,e.y+A[2]);g.bezierCurveTo(e.x,e.y+A[2],e.x,e.y+B[2],x1,e.y+B[2]);g.lineWidth=3;g.strokeStyle=v(from)?COL.on:'#5d7a71';g.stroke();
+        }
         g.textAlign='center';D.p.forEach((_,i)=>dot({x:e.x+_[1],y:e.y+_[2]},7,v(i)));return;
       }
       g.fillStyle=COL.ink;
@@ -485,15 +503,16 @@ function unpack(d){
 /* ---------- ICs ---------- */
 // Each IC is a full copy of a saved circuit, kept inside this one, so deleting the original changes nothing.
 const LIMIT=50000,uid=()=>Math.random().toString(36).slice(2,10),many=(n,w)=>n+' '+w+(n===1?'':'s');
-const copy=l=>l.map(q=>({t:q.t,o:q.o,on:q.on,def:q.def,in:q.in&&copy(q.in)}));
+const copy=l=>l.map(q=>({t:q.t,o:q.o,on:q.on,z:q.z,def:q.def,in:q.in&&copy(q.in)}));
 const count=l=>l.reduce((n,e)=>n+(e.def?e.def.size:1),0);
 const freeName=()=>{for(let i=0;;i++){const n=i<26?String.fromCharCode(65+i):'P'+(i+1);if(!els.some(e=>e.t==='pin'&&e.n===n))return n}};
 const valid=(e,D)=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&(e.t==='ic'?D.has(e.d):Object.hasOwn(T,e.t));
 function bare(e,D){
   const q={t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0};
+  if(e.t==='mux'||e.t==='demux'){q.z=SIZES.includes(e.z)?e.z:4;if(e.t==='demux')q.o=Number.isInteger(e.o)&&e.o>0&&e.o<=q.z?e.o:0}
   if(e.t==='pin'){q.n=String(e.n||'Pin').slice(0,12);q.u=String(e.u||uid());q.io=e.io==='out'?'out':'in'}
   if(e.t==='ic'){q.def=D.get(e.d);q.in=copy(q.def.els);
-    if(typeof e.s==='string'&&e.s.length===q.def.size){let i=0;const put=l=>l.forEach(p=>{if(p.in)put(p.in);else{const v=+e.s[i++]||0;p.o=v&1;p.on=v>>1&1}});put(q.in)}}
+    if(typeof e.s==='string'&&e.s.length===q.def.size){let i=0;const put=l=>l.forEach(p=>{if(p.in)put(p.in);else if(p.t==='demux'){const v=parseInt(e.s[i++],36);p.o=v<=p.z?v:0}else{const v=+e.s[i++]||0;p.o=v&1;p.on=v>>1&1}});put(q.in)}}
   return q;
 }
 const higher=(a,b)=>a.y-b.y||a.x-b.x;
@@ -520,13 +539,13 @@ function makeDef(name,d,id=0,depth=0){
   const w=Math.ceil(Math.max(84,wide([short],'600 14px')+24,wide(L.map(p=>p.n),'13px')+wide(R.map(p=>p.n),'13px')+36)/12)*12,h=Math.max(L.length,R.length,1)*36+28;
   const legs=(l,x)=>l.map((p,i)=>['ic',x,i*36+42-h/2,p.n]);
   return{id,rev:++revs,name,doc,size,els:E,wires:W,pins:[...L,...R],shape:{n:short,w,h,p:[...legs(L,-w/2-14),...legs(R,w/2+14)]},
-    kinds:E.map(e=>e.t).join(),sig:JSON.stringify(doc,(k,v)=>k==='o'||k==='s'?undefined:v&&v.t==='pin'?{...v,on:0}:v)};
+    kinds:E.map(e=>e.t+(e.z||'')).join(),sig:JSON.stringify(doc,(k,v)=>k==='o'||k==='s'?undefined:v&&v.t==='pin'?{...v,on:0}:v)};
 }
-let rowSig='';
+let rowSig=null;
 function icRow(){
   const l=[...defs.values()],q=l.map(d=>d.rev).join();if(q===rowSig)return;rowSig=q;
   if($('info').dataset.t?.startsWith('ic:')&&!$('info').hidden)info();
-  $('ics').hidden=!l.length;$('ics').replaceChildren(...l.map(d=>{const b=document.createElement('button');b.textContent=d.name;b.dataset.part='ic:'+d.id;grabbable(b,'ic:'+d.id);return b}));
+  $('ics').replaceChildren(...['mux','demux'].map(t=>{const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);return b}),...l.map(d=>{const b=document.createElement('button');b.className='ic';b.textContent=d.name;b.dataset.part='ic:'+d.id;grabbable(b,'ic:'+d.id);return b}));
 }
 function bring(name,doc){
   const d=makeDef(name,doc,nextDef++),old=[...defs.values()].find(q=>q.name===name);
@@ -567,6 +586,14 @@ function refresh(){
   keep(s);ui();
   ask(done.length?'ICs refreshed':'Nothing to change',[done.length&&'Updated: '+done.join(', ')+'.',same.length&&'Already up to date: '+same.join(', ')+'.',gone.length&&'No saved copy found, left as is: '+gone.join(', ')+'.',bad.length&&'Saved copy has no pins or is too big, left as is: '+bad.join(', ')+'.',lost&&many(lost,'leg')+' no longer there. The wires were left loose in the same spot.'].filter(Boolean).join(' '),[['OK']]);
 }
+function resize(e,z){
+  if(e.z===z)return;const s=snap(),old=kind(e).p,loose=new Map();
+  // Wires follow their leg by name. If the leg is gone, the end stays where it was, on a node.
+  const spots=old.map((_,i)=>at([e.id,i]));e.z=z;const now=kind(e).p,m=old.map(p=>now.findIndex(q=>q[3]===p[3]));
+  const go=t=>{if(t[0]!==e.id)return t;const i=t[1];if(m[i]>=0)return[e.id,m[i]];if(!loose.has(i))loose.set(i,add('node',spots[i].x,spots[i].y).id);return[loose.get(i),0]};
+  wires=wires.map(w=>({...w,a:go(w.a),b:go(w.b)}));e.o=0;compile();keep(s);ui();say(label(e)+' has '+z+' lines'+(loose.size?'. '+many(loose.size,'leg')+' left loose':''));
+}
+document.querySelectorAll('#sizes button').forEach(b=>b.onclick=()=>{const e=by.get(sel?.e);if(e?.z)resize(e,+b.dataset.z)});
 document.querySelectorAll('#io button').forEach(b=>b.onclick=()=>{
   const e=by.get(sel?.e);if(e?.t!=='pin')return;const s=snap();e.io=b.dataset.io;compile();keep(s);ui();say(label(e)+': '+place(e))});
 $('dup').onclick=duplicate;
@@ -708,6 +735,8 @@ const ABOUT={
   pin:'Becomes a leg when you use this circuit as an IC. Inputs go on the left of the IC and outputs go on the right.\n\nHeight sets the order. The highest input is the top left leg, and the highest output is the top right leg. Each side is counted separately. If two pins are level, the one further left goes first.\n\nTap a pin\'s name to rename it or change its side. Tap its pad to turn it on for testing, which is not carried into the IC.\n\nAn IC only works in one direction: signals go in through inputs and come out through outputs.',
   node:'A point where wires join. If anything on it is on, every input and node wired to it is on too. Outputs only send, so they never get turned on by it.\n\nUse it to bend or branch a wire, or to combine outputs. Two outputs wired straight to each other do nothing, but wired to the same node, either one turns it on.',
   buffer:'Copies its input to its output, one step later. Use it to pass a signal along without joining what is on each side.',
+  mux:'Many lines in, one out. Copies the chosen line to Out and ignores the rest.\n\nThe S legs choose which one. Add up the numbers of the S legs that are on: S1 and S2 together pick line 3, and none on picks line 0.\n\nTap one on the canvas to give it 2, 4, 8 or 16 lines. It answers one step after its inputs change.',
+  demux:'One line in, many out. Sends In to the chosen line and keeps the rest off.\n\nThe S legs choose which one. Add up the numbers of the S legs that are on: S1 and S2 together pick line 3, and none on picks line 0.\n\nTap one on the canvas to give it 2, 4, 8 or 16 lines. It answers one step after its inputs change.',
   not:'Gives the opposite of its input, so it is on when nothing is connected.'+LATE,
   and:'On only when both inputs are on.'+LOOSE+LATE,
   or:'On when either input is on, or both.'+LATE,
@@ -719,6 +748,8 @@ const ABOUT={
 const word=v=>v?'on':'off';
 function cases(t){
   const f=T[t].f;
+  if(t==='mux')return[[{z:2,v:[1,0,0,1]},'S1 off','copies line 0'],[{z:2,v:[0,1,1,1]},'S1 on','copies line 1']];
+  if(t==='demux')return[[{z:2,v:[1,0,1,0]},'S1 off','sends to line 0'],[{z:2,v:[1,1,0,1]},'S1 on','sends to line 1']];
   if(t==='buffer')return[0,1].map(a=>[{v:[a,a],o:a},'in '+word(a),'out '+word(a)]);
   if(t==='not')return[0,1].map(a=>[{v:[a,1-a],o:1-a},'in '+word(a),'out '+word(1-a)]);
   if(f)return[[0,0],[0,1],[1,0],[1,1]].map(([a,b])=>[{v:[a,b,f(a,b)],o:f(a,b)},word(a)+', '+word(b),'gives '+word(f(a,b))]);
@@ -731,13 +762,13 @@ function info(t){
   const m=$('info'),shut=!t||m.dataset.t===t&&!m.hidden;
   document.querySelectorAll('#parts button').forEach(b=>b.classList.toggle('open',!shut&&b.dataset.part===t));
   m.hidden=shut;if(shut)return;
-  m.dataset.t=t;$('iname').textContent=named(t);const d=t.startsWith('ic:')&&defs.get(+t.slice(3)),used=d?els.filter(e=>e.def===d).length:0;
+  m.dataset.t=t;$('iname').textContent=T[t]?.long||named(t);const d=t.startsWith('ic:')&&defs.get(+t.slice(3)),used=d?els.filter(e=>e.def===d).length:0;
   $('itext').textContent=d?'A copy of your saved circuit, with '+many(d.size,'part')+' inside. '+(used?'Used '+many(used,'time')+' here.':'Not used here yet.'):ABOUT[t];
   $('irm').hidden=!d||used>0;$('irm').onclick=()=>{info();const s=snap();defs.delete(d.id);keep(s);ui();say(d.name+' removed')};
   m.style.bottom=$('parts').offsetHeight+8+'px';m.style.maxHeight=c.clientHeight-16+'px';m.scrollTop=0;picture(t);
 }
 function picture(t){
-  const k=$('idraw'),d=devicePixelRatio||1,W=k.parentNode.clientWidth-28,H=132,old=g;
+  const k=$('idraw'),d=devicePixelRatio||1,W=k.parentNode.clientWidth-28,tall=t==='mux'||t==='demux',H=tall?190:132,old=g;
   k.style.height=H+'px';k.width=W*d;k.height=H*d;g=k.getContext('2d');g.scale(d,d);g.fillStyle=COL.bg;g.fillRect(0,0,W,H);
   g.lineCap='round';g.textAlign='center';g.textBaseline='middle';
   if(t.startsWith('ic:')){
@@ -761,11 +792,11 @@ function picture(t){
       text(word(v),x+w/2,y-14,COL.block);text('15 steps',x+w/2,112,COL.dim)}
     k.setAttribute('aria-label','A line going off, on, off, on, 15 steps each');
   }else{
-    const C=cases(t),w=W/C.length,z=Math.min(1.1,(w-8)/108);
-    C.forEach(([q,a,b],i)=>{const x=w*(i+.5);g.save();g.translate(x,46);g.scale(z,z);
+    const C=cases(t),w=W/C.length,z=Math.min(tall?.92:1.1,(w-8)/(tall?140:108));
+    C.forEach(([q,a,b],i)=>{const x=w*(i+.5);g.save();g.translate(x,tall?74:46);g.scale(z,z);
       if(t==='node')for(const[p,o]of[[-60,0],[60,-30],[60,0],[60,30]]){g.beginPath();g.moveTo(0,0);g.lineTo(p,o);g.lineWidth=3.5;g.strokeStyle=q.v[0]?COL.on:COL.off;g.stroke()}
-      const D=T[t],mid=t==='lamp'?7:D.p.length===1&&D.w?-10:0;part({t,x:mid,y:0,...q},n=>q.v[n]);g.restore();
-      text(a,x,98,COL.dim);text(b,x,117,COL.block)});
+      const D=kind({t,...q}),mid=t==='lamp'?7:D.p.length===1&&D.w?-10:0;part({t,x:mid,y:0,...q},n=>q.v[n]);g.restore();
+      text(a,x,H-34,COL.dim);text(b,x,H-15,COL.block)});
     k.setAttribute('aria-label',C.map(q=>q[1]+': '+q[2]).join('. '));
   }
   g=old;
@@ -778,7 +809,7 @@ for(const r of[['button','switch','clock','lamp','node','pin','buffer'],['not','
   for(const t of r){const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);d.append(b)}
   $('parts').append(d);
 }
-{const d=document.createElement('div');d.className='row';d.id='ics';d.hidden=true;$('parts').append(d)}
+{const d=document.createElement('div');d.className='row';d.id='ics';$('parts').append(d)}
 $('file').onclick=fileMenu;$('del').onclick=remove;
 SPEEDS.forEach(([n,v],i)=>$('speed').add(new Option(v?n+' ('+v+(v>1?' steps':' step')+' a second)':'Pause',i,i===speed,i===speed)));
 $('speed').onchange=()=>{speed=+$('speed').value;const[n,v]=SPEEDS[speed];$('speedname').textContent=n;$('speedbox').classList.toggle('paused',!v);if(!v)owed=0;say(v?'Speed: '+n.toLowerCase():'Paused. You can still build');$('speed').blur()};
