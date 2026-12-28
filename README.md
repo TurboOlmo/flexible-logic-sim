@@ -1,6 +1,7 @@
 # Flexible Logic Simulator
 
 A phone-first logic simulator. Wires are only on or off, and anything connects to anything.
-Everything joined by wires is one net: if any source on it is on, the whole net is on.
+Inputs and nodes pass signals both ways, so everything they join is one wire. Outputs only send:
+nothing wired to an output can turn it on, or pass through it to the output's other wires.
 
-It is one file, `index.html`, served by GitHub Pages.
+It is one page, `index.html`, served by GitHub Pages.
