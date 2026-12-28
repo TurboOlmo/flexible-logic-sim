@@ -75,7 +75,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <input id="pick" type="file" hidden>
 <script>
 {
-const BUILD=19,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
+const BUILD=20,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -225,8 +225,14 @@ function duplicate(){
 
 /* ---------- geometry ---------- */
 const world=p=>({x:(p.x-view.x)/view.s,y:(p.y-view.y)/view.s});
-const at=t=>{const e=by.get(t[0]),p=kind(e).p[t[1]];return{x:e.x+p[1],y:e.y+p[2],d:Math.sign(p[1])}};
-function curve(a,b){const k=Math.min(48,Math.hypot(b.x-a.x,b.y-a.y)*.4),q=(m,o)=>m.d?{x:m.x+m.d*k,y:m.y}:{x:m.x+(o.x-m.x)*.33,y:m.y+(o.y-m.y)*.33};return[a,q(a,b),q(b,a),b]}
+const at=t=>{const e=by.get(t[0]),p=kind(e).p[t[1]];return{x:e.x+p[1],y:e.y+p[2],d:Math.sign(p[1]),e}};
+function curve(a,b){
+  if(a.e&&a.e===b.e&&a.d&&b.d&&a.d!==b.d){
+    // Between the two sides of one part: go around it, over or under, so it never hides behind.
+    const e=a.e,h=kind(e).h/2,s=(a.y+b.y)/2>e.y?1:-1,side=30+h*1.15,y=(e.y+s*(h*1.2+16)-(a.y+b.y)/8)/.75;
+    return[a,{x:a.x+a.d*side,y},{x:b.x+b.d*side,y},b];
+  }
+  const k=Math.min(48,Math.hypot(b.x-a.x,b.y-a.y)*.4),q=(m,o)=>m.d?{x:m.x+m.d*k,y:m.y}:{x:m.x+(o.x-m.x)*.33,y:m.y+(o.y-m.y)*.33};return[a,q(a,b),q(b,a),b]}
 function onCurve([a,p,q,b],t){const u=1-t,A=u*u*u,B=3*u*u*t,C=3*u*t*t,D=t*t*t;return{x:A*a.x+B*p.x+C*q.x+D*b.x,y:A*a.y+B*p.y+C*q.y+D*b.y}}
 function hitPin(p,r,not){let best=null,m=r/view.s;for(const e of els)kind(e).p.forEach((_,i)=>{const t=[e.id,i];if(not&&same(t,not))return;const q=at(t),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<m){m=d;best=t}});return best}
 function hitWires(p,r){const out=[];for(const w of wires){const k=curve(at(w.a),at(w.b));let a=k[0],best=null,m=r/view.s;
@@ -827,6 +833,6 @@ let last=performance.now(),owed=0;
 function frame(t){animate((t-last)/1000);owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw()}requestAnimationFrame(frame)}
 compile();clean=shape();const back=resume();ui();say('Build '+BUILD+(back?'. Back where you left off':'. Drag parts up, tap one to look it up'));requestAnimationFrame(frame);
 // Read-only look inside, for automated checks.
-window.sim={state:()=>({els:els.map(({def,in:_,...e})=>({...e,ic:def?.name,pins:def?.pins.map(p=>p.n),at:kind({...e,def}).p.map(p=>[p[1],p[2]]),v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:lit(w)})),view:{...view},sel,jumps,name:fileName,changed:changed()}),look:go};
+window.sim={state:()=>({els:els.map(({def,in:_,...e})=>({...e,ic:def?.name,pins:def?.pins.map(p=>p.n),at:kind({...e,def}).p.map(p=>[p[1],p[2]]),v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:lit(w),c:curve(at(w.a),at(w.b)).map(p=>[p.x,p.y])})),view:{...view},sel,jumps,name:fileName,changed:changed()}),look:go};
 }
 </script></body></html>
