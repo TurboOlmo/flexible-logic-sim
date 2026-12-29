@@ -6,7 +6,7 @@ it does; this shows what was meant.
 - **[Owner]** The owner asked for this. Don't change it without asking.
 - **[Default]** An assistant picked it and the owner has used it since. Reasonable to revisit, but ask.
 
-Covers Build 1 to Build 23. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
+Covers Build 1 to Build 24. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
 "Tried or considered, and dropped", so nobody brings it back by accident.
 
 
@@ -116,6 +116,8 @@ Covers Build 1 to Build 23. **[Owner]** Every new decision gets logged here as i
   that start out different all end up the same.
   - **[Default]** Neither side is lit while the pins differ. The whole change is one Undo, and it counts as
     the last choice for new pins. Nodes are parts, so having one in the selection hides it.
+- **[Owner] Swapping gates works on a whole selection too (Build 24)**, the same way: it *sets* them all to
+  the chosen gate, and selected wires are ignored.
 
 ## Screen
 
@@ -136,6 +138,10 @@ Covers Build 1 to Build 23. **[Owner]** Every new decision gets logged here as i
 - **[Owner] Mux and Demux.** **[Default]** Sizes are 2, 4, 8 and 16, picked by binary select legs named
   S1, S2, S4 and S8: add up the ones that are on. A line inside shows which path is picked. Changing the
   size keeps wires on their legs by name.
+- **[Owner] A placed gate can be swapped for another kind (Build 24)**, like OR for XOR or NOR, instead of
+  deleting it and wiring a new one.
+  - **[Default]** Gates swap only within a set that has the same legs, so wires never move: AND, OR, XOR,
+    NAND, NOR and XNOR in one, NOT and Buffer in the other. A selection must be all from one set.
 - **[Owner] Timer: a trigger, like a capacitor.** One signal starts it, more signals while it waits are
   ignored, and it sends one short pulse at the end.
   - **[Default]** More signals do not restart the wait. The pulse is always 4 steps. Holding the input on
