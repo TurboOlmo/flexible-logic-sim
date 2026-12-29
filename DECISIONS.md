@@ -6,7 +6,7 @@ it does; this shows what was meant.
 - **[Owner]** The owner asked for this. Don't change it without asking.
 - **[Default]** An assistant picked it and the owner has used it since. Reasonable to revisit, but ask.
 
-Covers Build 1 to Build 22. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
+Covers Build 1 to Build 23. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
 "Tried or considered, and dropped", so nobody brings it back by accident.
 
 
@@ -125,6 +125,9 @@ Covers Build 1 to Build 22. **[Owner]** Every new decision gets logged here as i
 - **[Owner] The button and switch should look and move like real ones**, not like labelled boxes.
 - **[Owner] Styling the other parts can wait.** It isn't important.
 - **[Owner] Green is on.** **[Default]** White is off, orange is "not connected", blue is "selected".
+- **[Owner] Boxes you type in sit at the bottom of the screen (Build 23).** On iPhone the keyboard slides the
+  whole page up instead of shrinking it, so a box near the top gets pushed out of view.
+  **[Default]** This covers circuit names, pin names and timer steps. Boxes with only buttons stay near the top.
 - **[Default]** The top line always says what just happened or what a drag is about to do.
 
 
