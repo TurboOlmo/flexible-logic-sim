@@ -28,9 +28,9 @@ button:focus-visible{outline:2px solid #5cc8ff}
 .two{flex:1.25;font:600 13px/16px system-ui,sans-serif;white-space:nowrap}.two small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}
 #fname{display:inline-block;vertical-align:top;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 #file::after{content:"";display:inline-block;margin:6px 0 0 5px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0;vertical-align:top}
-#tool,#group,#sizes{position:absolute;left:0;right:0;width:290px;margin:auto;display:flex;gap:8px;padding:6px;border-radius:10px;background:#1b3a33;border:2px solid #5cc8ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#tool,#group,#sizes,#late{position:absolute;left:0;right:0;width:290px;margin:auto;display:flex;gap:8px;padding:6px;border-radius:10px;background:#1b3a33;border:2px solid #5cc8ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 #io{flex:2;display:flex;border-radius:6px;background:#10231f}#io button{background:none;color:#b9d3ca}#io button.is{background:#5cc8ff;color:#10231f}
-#sizes{align-items:center}#sizes span{flex:.6;text-align:center;font-weight:600}#sizes[hidden]{display:none}.seg{flex:3;display:flex;border-radius:6px;background:#10231f}.seg button{background:none;color:#b9d3ca;font-size:15px}.seg button.is{background:#5cc8ff;color:#10231f}#group{align-items:center}#group span{flex:1.2;text-align:center;font-weight:600}#group[hidden],#dup[hidden],#tool[hidden],#irm[hidden]{display:none}
+#sizes{align-items:center}#sizes span{flex:.6;text-align:center;font-weight:600}#sizes[hidden],#late[hidden]{display:none}#less,#more{font-size:22px}#len{flex:2.4;font-size:15px;line-height:18px}#len small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}.seg{flex:3;display:flex;border-radius:6px;background:#10231f}.seg button{background:none;color:#b9d3ca;font-size:15px}.seg button.is{background:#5cc8ff;color:#10231f}#group{align-items:center}#group span{flex:1.2;text-align:center;font-weight:600}#group[hidden],#dup[hidden],#tool[hidden],#irm[hidden]{display:none}
 #ics{overflow-x:auto;touch-action:pan-x}#ics button{flex:0 0 auto;min-width:64px;max-width:150px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:pan-x}#ics .ic{background:#0a1512;border:2px solid #9fbdb3}#ics .ic.open{border-color:#5cc8ff}
 #irm{width:100%;margin-top:10px}#drop button:disabled{opacity:.35}
 #shade{position:absolute;inset:0;background:rgba(0,0,0,.35)}#shade[hidden],#drop[hidden],#ask[hidden]{display:none}
@@ -65,6 +65,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <canvas id="c" aria-label="Circuit"></canvas>
 <div id="parts"><div id="bin">Let go to remove</div></div>
 <div id="info" role="dialog" aria-labelledby="iname" hidden><button id="iclose">Close</button><h2 id="iname"></h2><canvas id="idraw" role="img"></canvas><p id="itext"></p><p id="ifoot">To add one, drag it up from its button.</p><button id="irm" hidden>Remove from this circuit</button></div>
+<div id="late" hidden><button id="less" aria-label="Shorter">&minus;</button><button id="len" aria-label="Type the delay"></button><button id="more" aria-label="Longer">+</button></div>
 <div id="sizes" hidden><span>Lines</span><div class="seg" role="group" aria-label="Number of lines"><button data-z="2">2</button><button data-z="4">4</button><button data-z="8">8</button><button data-z="16">16</button></div></div>
 <div id="group" hidden><span id="gcount"></span><button id="dup">Duplicate</button></div>
 <div id="tool" hidden><button id="ren">Rename</button><div id="io" role="group" aria-label="Pin direction"><button data-io="in">Input</button><button data-io="out">Output</button></div></div>
@@ -75,7 +76,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <input id="pick" type="file" hidden>
 <script>
 {
-const BUILD=20,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
+const BUILD=21,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -94,11 +95,14 @@ const T={
   nand:{n:'NAND',w:64,h:60,p:TWO,f:(a,b)=>1-(a&b)},
   nor:{n:'NOR',w:64,h:60,p:TWO,f:(a,b)=>1-(a|b)},
   xnor:{n:'XNOR',w:64,h:60,p:TWO,f:(a,b)=>1-(a^b)},
+  // e.len is how many steps it waits. e.line holds the ticks when its output will flip: on then off while it waits,
+  // just off while it sends. e.seen is the input last seen.
+  timer:{n:'Timer',w:84,h:64,p:[['in',-56,0,'input'],['out',56,0,'output']]},
   // e.z is how many lines these have. A demux keeps which line it is sending to, counted from 1, or 0 for none.
   mux:{n:'Mux',long:'Multiplexer',f:e=>nets[e.k[aimed(e,e.z)]]},
   demux:{n:'Demux',long:'Demultiplexer',f:e=>nets[e.k[0]]?aimed(e,1)+1:0}
 };
-const SIZES=[2,4,8,16],MUX={},DEMUX={};
+const LONGEST=9999,PULSE=4,SIZES=[2,4,8,16],MUX={},DEMUX={};
 for(const z of SIZES){
   const S=Array.from({length:Math.log2(z)},(_,i)=>'S'+2**i),D=Array.from({length:z},(_,i)=>''+i);
   const make=(n,L,R)=>{const w=108,h=Math.max(L.length,R.length)*36+28,legs=(l,t,x)=>l.map((q,i)=>[t,x,i*36+42-h/2,q]);return{n,w,h,p:[...legs(L,'in',-w/2-14),...legs(R,'out',w/2+14)]}};
@@ -131,7 +135,7 @@ function compile(){
     if(e.t==='pin'&&!top)e.o=0;
     if(e.in){lay(e.in,false);for(const w of e.def.wires)tie(e.in[w.a[0]],w.a[1],e.in[w.b[0]],w.b[1]);
       e.def.pins.forEach((p,i)=>{const q=e.in[p.i].k[0];flow.push(p.io==='in'?[e.k[i],q]:[q,e.k[i]])})}
-    else if(T[e.t].f||e.t==='clock'||e.t==='switch'||e.t==='button'||e.t==='pin'&&top)leaves.push(e);
+    else if(T[e.t].f||e.t==='clock'||e.t==='switch'||e.t==='button'||e.t==='timer'||e.t==='pin'&&top)leaves.push(e);
   }};
   lay(els,true);
   const real=t=>by.has(t[0])&&t[1]<kind(by.get(t[0])).p.length;
@@ -156,6 +160,11 @@ function step(){
   for(const e of leaves){
     const f=T[e.t].f;let n=e.o;
     if(e.z)n=f(e);else if(f)n=f(nets[e.k[0]],nets[e.k[1]]);
+    else if(e.t==='timer'){
+      const v=nets[e.k[0]];if(v&&!e.seen&&!e.line.length)e.line.push(tick+e.len-1,tick+e.len-1+PULSE);e.seen=v;
+      if(e.line.length)dirty=true;
+      while(e.line.length&&e.line[0]<=tick){e.line.shift();n=1-n}
+    }
     else if(e.t==='clock')n=Math.floor(tick/15)&1;
     else if(e.t==='button')n=e.held||tick<(e.until||0)?1:0;
     else if(e.t==='switch'||e.t==='pin')n=e.on?1:0;
@@ -167,13 +176,18 @@ function step(){
 function settle(){for(let i=0;i<60;i++){let ch=false;for(const e of leaves){const f=T[e.t].f;if(!f)continue;const n=e.z?f(e):f(nets[e.k[0]],nets[e.k[1]]);if(n!==e.o){e.o=n;drive();ch=true}}if(!ch)break}}
 
 /* ---------- editing ---------- */
-const bits=l=>l.map(q=>q.in?bits(q.in):q.t==='demux'?q.o.toString(36):(q.o?1:0)+(q.on?2:0)).join('');
-const plain=e=>({id:e.id,t:e.t,x:e.x,y:e.y,o:e.t==='demux'?e.o:e.o?1:0,on:e.on?1:0,...e.z&&{z:e.z},...e.t==='pin'&&{n:e.n,u:e.u,io:e.io},...e.in&&{d:e.def.id,s:bits(e.in)}});
-const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y,e.n,e.io,e.def?.rev,e.z]),wires.map(w=>[w.a,w.b]),labels,[...defs.values()].map(d=>d.rev)]);
+const waiting=e=>e.line.map(t=>Math.max(1,t-tick));
+function refill(e,l,seen){
+  e.line=(Array.isArray(l)?l:[]).filter(n=>Number.isInteger(n)&&n>0&&n<=LONGEST+PULSE).slice(0,2).sort((a,b)=>a-b).map(n=>n+tick);
+  e.seen=seen?1:0;e.o=e.line.length&1;
+}
+const bits=l=>l.map(q=>q.in?bits(q.in):q.t==='demux'?q.o.toString(36):q.t==='timer'?q.o+2*q.seen+(q.line.length?'('+waiting(q).map(n=>n.toString(36)).join('.')+')':''):(q.o?1:0)+(q.on?2:0)).join('');
+const plain=e=>({id:e.id,t:e.t,x:e.x,y:e.y,o:e.t==='demux'?e.o:e.o?1:0,on:e.on?1:0,...e.z&&{z:e.z},...e.t==='timer'&&{len:e.len,line:waiting(e),seen:e.seen},...e.t==='pin'&&{n:e.n,u:e.u,io:e.io},...e.in&&{d:e.def.id,s:bits(e.in)}});
+const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y,e.n,e.io,e.def?.rev,e.z,e.len]),wires.map(w=>[w.a,w.b]),labels,[...defs.values()].map(d=>d.rev)]);
 const snap=()=>({j:JSON.stringify({els:els.map(plain),wires,labels}),h:shape(),defs:[...defs.values()]});
 function restore(s){
   const d=JSON.parse(s.j);defs=new Map(s.defs.map(q=>[q.id,q]));
-  els=d.els.map(p=>{const e={id:p.id,...bare(p,defs)},q=by.get(p.id);if(q){e.o=q.o;e.on=q.on;e.a=q.a;if(q.in&&q.def===e.def)e.in=q.in}return e});
+  els=d.els.map(p=>{const e={id:p.id,...bare(p,defs)},q=by.get(p.id);if(q){e.o=q.o;e.on=q.on;e.a=q.a;if(e.line&&q.line){e.line=q.line;e.seen=q.seen}if(q.in&&q.def===e.def)e.in=q.in}return e});
   wires=d.wires;labels=d.labels;compile();if(sel&&!alive(sel))sel=null;ui();
 }
 // A selection is one part {e}, one wire {w}, or a group: parts {m} and wires {ws}.
@@ -186,16 +200,17 @@ function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$(
   const p=sel?.e&&by.get(sel.e);$('tool').hidden=p?.t!=='pin';document.querySelectorAll('#io button').forEach(b=>{const y=b.dataset.io===p?.io;b.classList.toggle('is',y);b.setAttribute('aria-pressed',y)});
   const m=!p&&sel?.m&&act?.k!=='box'?sel.m.map(i=>by.get(i)).filter(Boolean):null;$('group').hidden=!m;if(m){$('gcount').textContent=tally()+' selected';$('dup').hidden=!m.length}
   $('sizes').hidden=!p?.z;document.querySelectorAll('#sizes button').forEach(b=>{const y=+b.dataset.z===p?.z;b.classList.toggle('is',y);b.setAttribute('aria-pressed',y)});
-  const bar=m?$('group'):p?.z?$('sizes'):$('tool');
+  $('late').hidden=!p?.len;if(p?.len){const q=document.createElement('small');q.textContent=clock(p.len)+' at Normal';$('len').replaceChildren(many(p.len,'step'),q);$('less').disabled=p.len<=1;$('more').disabled=p.len>=LONGEST}
+  const bar=m?$('group'):p?.z?$('sizes'):p?.len?$('late'):$('tool');
   if(m||p){ // Keep the bar on the other half of the screen from what is selected.
     const ys=m?[...m.map(e=>e.y),...(sel.ws||[]).flatMap(i=>{const w=wires.find(w=>w.id===i);return w?[at(w.a).y,at(w.b).y]:[]})]:[p.y],y=ys.reduce((n,v)=>n+v,0)/(ys.length||1),low=y*view.s+view.y>c.clientHeight/2;bar.style.top=low?$('top').offsetHeight+8+'px':'auto';bar.style.bottom=low?'auto':$('parts').offsetHeight+8+'px'}
   soon()}
 // New parts start with whatever was last chosen for that kind of part.
-const LAST='flexsim.last',chosen={mux:4,demux:4,pin:'in'};
-try{const q=JSON.parse(localStorage.getItem(LAST))||{};for(const k of['mux','demux'])if(SIZES.includes(q[k]))chosen[k]=q[k];if(q.pin==='out')chosen.pin='out'}catch{}
+const LAST='flexsim.last',chosen={mux:4,demux:4,timer:30,pin:'in'};
+try{const q=JSON.parse(localStorage.getItem(LAST))||{};for(const k of['mux','demux'])if(SIZES.includes(q[k]))chosen[k]=q[k];if(q.pin==='out')chosen.pin='out';if(Number.isInteger(q.timer)&&q.timer>0&&q.timer<=LONGEST)chosen.timer=q.timer}catch{}
 function chose(k,v){chosen[k]=v;try{localStorage.setItem(LAST,JSON.stringify(chosen))}catch{}sized()}
-const sized=()=>{for(const k of['mux','demux']){const b=document.querySelector('#ics [data-part='+k+']');if(b)b.textContent=T[k].n+' '+chosen[k]}};
-const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid();e.io=chosen.pin}else if(t==='mux'||t==='demux')e.z=chosen[t];else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
+const sized=()=>{for(const k of['timer','mux','demux']){const b=document.querySelector('#ics [data-part='+k+']');if(b)b.textContent=T[k].n+' '+chosen[k]}};
+const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid();e.io=chosen.pin}else if(t==='mux'||t==='demux')e.z=chosen[t];else if(t==='timer'){e.len=chosen.timer;e.line=[];e.seen=0}else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
 const link=(a,b)=>{const w={id:nextId++,a,b};wires.push(w);return w};
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const linked=(a,b)=>wires.some(w=>same(w.a,a)&&same(w.b,b)||same(w.a,b)&&same(w.b,a));
@@ -431,6 +446,12 @@ function part(e,v,on){const D=kind(e),x=e.x-D.w/2,y=e.y-D.h/2;g.textAlign='cente
         g.beginPath();g.arc(e.x,e.y+10.5,5.5,0,7);g.lineWidth=2;g.strokeStyle=v(0)?COL.ink:'#9fbdb3';g.stroke();if(e.on){g.fillStyle=g.strokeStyle;g.fill()}
       }else if(e.t==='switch'||e.t==='button'){(e.t==='switch'?drawSwitch:drawButton)(e.x,e.y,e.a??want(e));
         if(on){box(x,y,D.w,D.h,7);g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
+      }else if(e.t==='timer'){
+        g.font='600 15px system-ui,sans-serif';g.fillText('Timer '+e.len,e.x,e.y-13);
+        // Fills up while it waits, then the whole strip lights as it sends.
+        const full=e.line.length===1?1:e.line.length?Math.min(1,Math.max(0,1-(e.line[0]-tick)/e.len)):0;
+        box(e.x-34,e.y+6,68,13,4);g.fillStyle='#26403a';g.fill();
+        if(full){g.save();g.clip();g.fillStyle=e.o?COL.on:'#7fa99b';g.fillRect(e.x-34,e.y+6,68*full,13);g.restore()}
       }else if(e.t!=='lamp'){g.font='600 '+(D.n.length>4?15:17)+'px system-ui,sans-serif';g.fillText(D.n,e.x,e.y+1)}
       D.p.forEach((_,i)=>dot({x:e.x+_[1],y:e.y+_[2]},7,v(i)));
     }else{if(on){g.beginPath();g.arc(e.x,e.y,14,0,7);g.fillStyle=COL.sel;g.fill()}dot(e,7.5,v(0))}
@@ -514,16 +535,18 @@ function unpack(d){
 /* ---------- ICs ---------- */
 // Each IC is a full copy of a saved circuit, kept inside this one, so deleting the original changes nothing.
 const LIMIT=50000,uid=()=>Math.random().toString(36).slice(2,10),many=(n,w)=>n+' '+w+(n===1?'':'s');
-const copy=l=>l.map(q=>({t:q.t,o:q.o,on:q.on,z:q.z,def:q.def,in:q.in&&copy(q.in)}));
+const copy=l=>l.map(q=>({t:q.t,o:q.o,on:q.on,z:q.z,...q.t==='timer'&&{len:q.len,line:[],seen:q.seen,o:0},def:q.def,in:q.in&&copy(q.in)}));
 const count=l=>l.reduce((n,e)=>n+(e.def?e.def.size:1),0);
 const freeName=()=>{for(let i=0;;i++){const n=i<26?String.fromCharCode(65+i):'P'+(i+1);if(!els.some(e=>e.t==='pin'&&e.n===n))return n}};
 const valid=(e,D)=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&(e.t==='ic'?D.has(e.d):Object.hasOwn(T,e.t));
 function bare(e,D){
   const q={t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0};
   if(e.t==='mux'||e.t==='demux'){q.z=SIZES.includes(e.z)?e.z:4;if(e.t==='demux')q.o=Number.isInteger(e.o)&&e.o>0&&e.o<=q.z?e.o:0}
+  if(e.t==='timer'){q.len=Number.isInteger(e.len)&&e.len>0&&e.len<=LONGEST?e.len:30;refill(q,e.line,e.seen)}
   if(e.t==='pin'){q.n=String(e.n||'Pin').slice(0,12);q.u=String(e.u||uid());q.io=e.io==='out'?'out':'in'}
   if(e.t==='ic'){q.def=D.get(e.d);q.in=copy(q.def.els);
-    if(typeof e.s==='string'&&e.s.length===q.def.size){let i=0;const put=l=>l.forEach(p=>{if(p.in)put(p.in);else if(p.t==='demux'){const v=parseInt(e.s[i++],36);p.o=v<=p.z?v:0}else{const v=+e.s[i++]||0;p.o=v&1;p.on=v>>1&1}});put(q.in)}}
+    const S=typeof e.s==='string'?e.s.match(/[0-9a-z](\([0-9a-z.]*\))?/g)||[]:[];
+    if(S.length===q.def.size){let i=0;const put=l=>l.forEach(p=>{if(p.in)put(p.in);else if(p.t==='demux'){const v=parseInt(S[i++],36);p.o=v<=p.z?v:0}else if(p.t==='timer'){const v=S[i++];refill(p,v.length>1?v.slice(2,-1).split('.').map(n=>parseInt(n,36)):[],+v[0]>>1)}else{const v=+S[i++]||0;p.o=v&1;p.on=v>>1&1}});put(q.in)}}
   return q;
 }
 const higher=(a,b)=>a.y-b.y||a.x-b.x;
@@ -550,13 +573,13 @@ function makeDef(name,d,id=0,depth=0){
   const w=Math.ceil(Math.max(84,wide([short],'600 14px')+24,wide(L.map(p=>p.n),'13px')+wide(R.map(p=>p.n),'13px')+36)/12)*12,h=Math.max(L.length,R.length,1)*36+28;
   const legs=(l,x)=>l.map((p,i)=>['ic',x,i*36+42-h/2,p.n]);
   return{id,rev:++revs,name,doc,size,els:E,wires:W,pins:[...L,...R],shape:{n:short,w,h,p:[...legs(L,-w/2-14),...legs(R,w/2+14)]},
-    kinds:E.map(e=>e.t+(e.z||'')).join(),sig:JSON.stringify(doc,(k,v)=>k==='o'||k==='s'?undefined:v&&v.t==='pin'?{...v,on:0}:v)};
+    kinds:E.map(e=>e.t+(e.z||'')).join(),sig:JSON.stringify(doc,(k,v)=>k==='o'||k==='s'||k==='line'||k==='seen'?undefined:v&&v.t==='pin'?{...v,on:0}:v)};
 }
 let rowSig=null;
 function icRow(){
   const l=[...defs.values()],q=l.map(d=>d.rev).join();if(q===rowSig)return;rowSig=q;
   if($('info').dataset.t?.startsWith('ic:')&&!$('info').hidden)info();
-  $('ics').replaceChildren(...['mux','demux'].map(t=>{const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);return b}),...l.map(d=>{const b=document.createElement('button');b.className='ic';b.textContent=d.name;b.dataset.part='ic:'+d.id;grabbable(b,'ic:'+d.id);return b}));
+  $('ics').replaceChildren(...['timer','mux','demux'].map(t=>{const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);return b}),...l.map(d=>{const b=document.createElement('button');b.className='ic';b.textContent=d.name;b.dataset.part='ic:'+d.id;grabbable(b,'ic:'+d.id);return b}));
   sized();
 }
 function bring(name,doc){
@@ -598,6 +621,15 @@ function refresh(){
   keep(s);ui();
   ask(done.length?'ICs refreshed':'Nothing to change',[done.length&&'Updated: '+done.join(', ')+'.',same.length&&'Already up to date: '+same.join(', ')+'.',gone.length&&'No saved copy found, left as is: '+gone.join(', ')+'.',bad.length&&'Saved copy has no pins or is too big, left as is: '+bad.join(', ')+'.',lost&&many(lost,'leg')+' no longer there. The wires were left loose in the same spot.'].filter(Boolean).join(' '),[['OK']]);
 }
+const clock=n=>many(+(n/30).toFixed(n<30?2:1),'second');
+function setLen(n){
+  const e=by.get(sel?.e);if(!e?.len)return;n=Math.min(LONGEST,Math.max(1,Math.round(n)));chose('timer',n);if(n===e.len)return;
+  // If it is already waiting, the wait changes too.
+  const s=snap();if(e.line.length===2){const t=Math.max(tick+1,e.line[0]+n-e.len);e.line=[t,t+PULSE]}e.len=n;keep(s);ui();say('Timer set to '+many(n,'step'));
+}
+const nudge=(n,d)=>{const u=(d>0?n:n-1)<10?1:(d>0?n:n-1)<60?5:30;return d>0?Math.floor(n/u)*u+u:Math.ceil(n/u)*u-u};
+$('less').onclick=()=>setLen(nudge(by.get(sel.e).len,-1));$('more').onclick=()=>setLen(nudge(by.get(sel.e).len,1));
+$('len').onclick=()=>{const e=by.get(sel?.e);if(e?.len){ask('How many steps?','30 steps is one second at Normal speed. The most is '+LONGEST+'.',[['Set',v=>/^\d+$/.test(v)&&+v>0?setLen(+v):say('That was not a whole number of steps')],['Cancel']],''+e.len);$('aname').inputMode='numeric'}};
 function resize(e,z){
   if(e.z===z)return;const s=snap(),old=kind(e).p,loose=new Map();
   // Wires follow their leg by name. If the leg is gone, the end stays where it was, on a node.
@@ -618,7 +650,7 @@ function shut(){$('shade').hidden=$('drop').hidden=$('ask').hidden=true;$('aname
 $('shade').onclick=shut;
 function ask(head,text,buttons,name){
   shut();$('atitle').textContent=head;$('atext').textContent=text;$('atext').hidden=!text;
-  const n=$('aname');n.hidden=name===undefined;n.value=name||'';
+  const n=$('aname');n.hidden=name===undefined;n.inputMode='text';n.value=name||'';
   $('abtns').replaceChildren(...buttons.map(([label,f],i)=>{const b=document.createElement('button');b.type=i?'button':'submit';b.textContent=label;if(i)b.onclick=()=>{shut();f?.()};return b}));
   $('ask').onsubmit=e=>{e.preventDefault();const v=n.value.trim();if(!n.hidden&&!v){n.focus();return}shut();buttons[0][1]?.(v)};
   $('shade').hidden=$('ask').hidden=false;if(!n.hidden){n.focus();n.select()}
@@ -747,6 +779,7 @@ const ABOUT={
   pin:'Becomes a leg when you use this circuit as an IC. Inputs go on the left of the IC and outputs go on the right.\n\nHeight sets the order. The highest input is the top left leg, and the highest output is the top right leg. Each side is counted separately. If two pins are level, the one further left goes first.\n\nTap a pin\'s name to rename it or change its side. A new pin starts on the side you last chose. Tap its pad to turn it on for testing, which is not carried into the IC.\n\nAn IC only works in one direction: signals go in through inputs and come out through outputs.',
   node:'A point where wires join. If anything on it is on, every input and node wired to it is on too. Outputs only send, so they never get turned on by it.\n\nUse it to bend or branch a wire, or to combine outputs. Two outputs wired straight to each other do nothing, but wired to the same node, either one turns it on.',
   buffer:'Copies its input to its output, one step later. Use it to pass a signal along without joining what is on each side.',
+  timer:'A signal starts it. It waits, then sends one short pulse of 4 steps. Anything else that comes in before it finishes is ignored, and holding the input on only counts once. The strip on it fills up while it waits.\n\nTap one on the canvas to change the wait, up to 9999 steps. Tap the number on the bar to type one in. 30 steps is one second at Normal speed. New ones start at the wait you last chose, shown on the button.',
   mux:'Many lines in, one out. Copies the chosen line to Out and ignores the rest.\n\nThe S legs choose which one. Add up the numbers of the S legs that are on: S1 and S2 together pick line 3, and none on picks line 0.\n\nTap one on the canvas to give it 2, 4, 8 or 16 lines. New ones start at the size you last chose, shown on the button. It answers one step after its inputs change.',
   demux:'One line in, many out. Sends In to the chosen line and keeps the rest off.\n\nThe S legs choose which one. Add up the numbers of the S legs that are on: S1 and S2 together pick line 3, and none on picks line 0.\n\nTap one on the canvas to give it 2, 4, 8 or 16 lines. New ones start at the size you last chose, shown on the button. It answers one step after its inputs change.',
   not:'Gives the opposite of its input, so it is on when nothing is connected.'+LATE,
@@ -796,6 +829,11 @@ function picture(t){
     part({t:'ic',x:310,y:0,def:{shape:{n:'IC',w:84,h:100,p:[['ic',-56,-8,'A'],['ic',-56,28,'B'],['ic',56,-8,'S']]}}},()=>0);g.restore();
     text('pins in your circuit',W/2-94*z,122,COL.dim);text('its legs',W/2+124*z,122,COL.dim);
     k.setAttribute('aria-label','Input pins A above B and output pin S become an IC with A above B on the left and S on the right');
+  }else if(t==='timer'){
+    const w=W/20,wave=(y,l,n)=>{g.beginPath();g.moveTo(48,y);for(const[x,q]of l){g.lineTo(x*w,y);g.lineTo(x*w,y-24);g.lineTo((x+q)*w,y-24);g.lineTo((x+q)*w,y)}g.lineTo(W-14,y);g.lineWidth=3.5;g.strokeStyle=COL.on;g.stroke();text(n,26,y-10,COL.block)};
+    wave(44,[[4,2.5],[8,2],[11,1]],'in');wave(96,[[14,.7]],'out');
+    g.beginPath();g.moveTo(w*4,117);g.lineTo(w*14,117);g.moveTo(w*14-7,111);g.lineTo(w*14,117);g.lineTo(w*14-7,123);g.lineWidth=2;g.strokeStyle=COL.dim;g.stroke();text('wait',w*16.5,117,COL.dim);
+    k.setAttribute('aria-label','Three signals go in while it waits, and one short pulse comes out at the end');
   }else if(t==='clock'){
     const L=16,w=(W-L*2)/4;
     for(let i=0;i<4;i++){const v=i&1,x=L+i*w,y=v?34:78;
