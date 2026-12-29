@@ -6,7 +6,7 @@ it does; this shows what was meant.
 - **[Owner]** The owner asked for this. Don't change it without asking.
 - **[Default]** An assistant picked it and the owner has used it since. Reasonable to revisit, but ask.
 
-Covers Build 1 to Build 24. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
+Covers Build 1 to Build 25. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
 "Tried or considered, and dropped", so nobody brings it back by accident.
 
 
@@ -146,6 +146,16 @@ Covers Build 1 to Build 24. **[Owner]** Every new decision gets logged here as i
   ignored, and it sends one short pulse at the end.
   - **[Default]** More signals do not restart the wait. The pulse is always 4 steps. Holding the input on
     counts once. The wait can be 1 to 9999 steps.
+- **[Owner] PLA: a grid of squares for writing rules (Build 25).** Laid out like a spreadsheet, where which
+  square is set, and how, decides what happens. It exists because some logic makes sense to the owner as
+  "this one and this one, or that one and that one" but not as a chain of gates. The main use is telling
+  "exactly one button" from "more than one". Keep it readable at a glance; that matters more than features.
+  - **[Default]** Each row is a rule: every input is on, off or either way, and the outputs it turns on are
+    ticked. Squares in a row mean "and", rows mean "or". A row with no inputs picked does nothing, so a
+    half-made rule can't set anything off.
+  - **[Default]** The rule being edited is also spelled out in words. Rules that fit right now light up.
+    Sliding sideways fills a row. Undo works while the grid is open.
+  - **[Default]** Up to 16 inputs, 8 outputs and 64 rules. New ones remember the last size, not the rules.
 - **[Default]** Clock is 15 steps on, 15 off.
 - **[Default]** When a leg disappears, for any reason, its wire is left on a loose node in the same place.
   Never delete someone's wire silently.
@@ -209,6 +219,7 @@ Covers Build 1 to Build 24. **[Owner]** Every new decision gets logged here as i
 | Pins with two legs, side chosen by position | One leg, Input or Output | Clearer, and easier to control |
 | IC legs worked both ways | One-way | Follows from outputs only sending |
 | A box with parts in it ignored wires passing through | Selects every wire it touches | Deleting a section should take one step |
+| A four-sided PLA, inputs on the left and top, outputs on the right and bottom | Left and right legs, like every other part | The owner wasn't sure that was how the old one worked, and left the design open |
 | A delay that repeats its input later | Timer | Not what was wanted |
 
 

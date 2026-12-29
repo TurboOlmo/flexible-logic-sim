@@ -28,9 +28,9 @@ button:focus-visible{outline:2px solid #5cc8ff}
 .two{flex:1.25;font:600 13px/16px system-ui,sans-serif;white-space:nowrap}.two small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}
 #fname{display:inline-block;vertical-align:top;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 #file::after{content:"";display:inline-block;margin:6px 0 0 5px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0;vertical-align:top}
-#tool,#group,#sizes,#late,#swap{position:absolute;left:0;right:0;width:290px;margin:auto;display:flex;gap:8px;padding:6px;border-radius:10px;background:#1b3a33;border:2px solid #5cc8ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#tool,#group,#sizes,#late,#swap,#rules{position:absolute;left:0;right:0;width:290px;margin:auto;display:flex;gap:8px;padding:6px;border-radius:10px;background:#1b3a33;border:2px solid #5cc8ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 #io{flex:2;display:flex;border-radius:6px;background:#10231f}#io button{background:none;color:#b9d3ca}#io button.is{background:#5cc8ff;color:#10231f}
-#group{flex-wrap:wrap}#gio,#gswap{flex:1 0 100%}#gio[hidden],#gswap[hidden],#swap[hidden]{display:none}#swap .seg button,#gswap button{font-size:13px}#sizes{align-items:center}#sizes span{flex:.6;text-align:center;font-weight:600}#sizes[hidden],#late[hidden]{display:none}#less,#more{font-size:22px}#len{flex:2.4;font-size:15px;line-height:18px}#len small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}.seg{flex:3;display:flex;border-radius:6px;background:#10231f}.seg button{background:none;color:#b9d3ca;font-size:15px}.seg button.is{background:#5cc8ff;color:#10231f}#group{align-items:center}#group span{flex:1.2;text-align:center;font-weight:600}#group[hidden],#dup[hidden],#tool[hidden],#irm[hidden]{display:none}
+#group{flex-wrap:wrap}#gio,#gswap{flex:1 0 100%}#gio[hidden],#gswap[hidden],#swap[hidden],#rules[hidden],#grid[hidden]{display:none}#rules{width:180px}#swap .seg button,#gswap button{font-size:13px}#sizes{align-items:center}#sizes span{flex:.6;text-align:center;font-weight:600}#sizes[hidden],#late[hidden]{display:none}#less,#more{font-size:22px}#len{flex:2.4;font-size:15px;line-height:18px}#len small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}.seg{flex:3;display:flex;border-radius:6px;background:#10231f}.seg button{background:none;color:#b9d3ca;font-size:15px}.seg button.is{background:#5cc8ff;color:#10231f}#group{align-items:center}#group span{flex:1.2;text-align:center;font-weight:600}#group[hidden],#dup[hidden],#tool[hidden],#irm[hidden]{display:none}
 #ics{overflow-x:auto;touch-action:pan-x}#ics button{flex:0 0 auto;min-width:64px;max-width:150px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:pan-x}#ics .ic{background:#0a1512;border:2px solid #9fbdb3}#ics .ic.open{border-color:#5cc8ff}
 #irm{width:100%;margin-top:10px}#drop button:disabled{opacity:.35}
 #shade{position:absolute;inset:0;background:rgba(0,0,0,.35)}#shade[hidden],#drop[hidden],#ask[hidden]{display:none}
@@ -52,6 +52,17 @@ button:focus-visible{outline:2px solid #5cc8ff}
 #info canvas{margin-top:8px;display:block;border-radius:6px}#info #ifoot{margin-top:10px;font-size:14px;color:#b9d3ca}
 #iclose{float:right;width:72px;margin:-4px -4px 0 8px}
 #parts button.open{background:#5cc8ff;color:#10231f}
+#grid{position:absolute;left:0;right:0;bottom:0;background:#10231f;display:flex;flex-direction:column;gap:10px;padding:12px 8px calc(12px + env(safe-area-inset-bottom))}
+#ghead{display:flex;gap:10px;align-items:flex-start}#gsay{flex:1;margin:0;min-height:44px;font-size:16px}#ghead button{flex:0 0 76px;background:#e9f5ef;color:#10231f;font-size:15px}
+#gsize{display:flex;gap:16px}#gsize div{flex:1;display:flex;align-items:center;gap:4px}#gsize span{flex:2;text-align:center;font-size:14px;white-space:nowrap}#gsize button{flex:0 0 44px;font-size:22px}
+#gkey{display:flex;gap:18px;font-size:14px;color:#b9d3ca}#gkey span{display:flex;align-items:center;gap:6px}#gkey i{width:22px;height:22px;border-radius:4px}
+#gbox{flex:0 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}#gadd{flex:none;font-size:15px}
+.line{display:flex;gap:3px;margin-bottom:3px;width:max-content;min-width:100%}.line>*{flex:1 0 27px;height:40px;border-radius:4px;touch-action:pan-y}
+.line .no{flex:0 0 32px;font-size:14px}.line .gap{flex:0 0 6px;background:none}.line.fit .no{background:#35e07f;color:#10231f}
+.top{position:sticky;top:0;background:#10231f;z-index:1;padding-bottom:3px;margin-bottom:0}.top>*{display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;height:30px;touch-action:pan-x}.top .lit{background:#35e07f;color:#10231f}
+.s1,.s0,.s-{background:#1f3f37;position:relative}.s1::after,.s0::after,.s-::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.s1{background:#35e07f}.s1::after{width:3px;height:12px;background:#10231f}.s0{background:#e9f5ef}.s0::after{width:8px;height:8px;border:2.5px solid #10231f;border-radius:50%}.s-::after{width:9px;height:2.5px;background:#6f9187}
+.t1{background:#35e07f}.t1::after{content:"";display:block;width:7px;height:13px;margin:10px auto;border:solid #10231f;border-width:0 3px 3px 0;transform:rotate(45deg)}.t0{background:#2d574d}
 #menu{position:absolute;inset:0;background:#10231f;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 #menu *{touch-action:pan-y}
 #menu[hidden]{display:none}
@@ -68,8 +79,10 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <div id="late" hidden><button id="less" aria-label="Shorter">&minus;</button><button id="len" aria-label="Type the delay"></button><button id="more" aria-label="Longer">+</button></div>
 <div id="sizes" hidden><span>Lines</span><div class="seg" role="group" aria-label="Number of lines"><button data-z="2">2</button><button data-z="4">4</button><button data-z="8">8</button><button data-z="16">16</button></div></div>
 <div id="group" hidden><span id="gcount"></span><button id="dup">Duplicate</button><div id="gio" class="seg" role="group" aria-label="Direction of all selected pins" hidden><button data-io="in">Input</button><button data-io="out">Output</button></div><div id="gswap" class="seg" role="group" aria-label="Kind of all selected gates" hidden></div></div>
+<div id="rules" hidden><button id="open">Edit rules</button></div>
 <div id="swap" hidden><div id="oswap" class="seg" role="group" aria-label="Kind of gate"></div></div>
 <div id="tool" hidden><button id="ren">Rename</button><div id="io" role="group" aria-label="Pin direction"><button data-io="in">Input</button><button data-io="out">Output</button></div></div>
+<div id="grid" role="dialog" aria-label="Rules" hidden><div id="ghead"><p id="gsay" aria-live="polite"></p><button id="gdone">Done</button></div><div id="gsize"></div><div id="gkey"><span><i class="s1"></i>on</span><span><i class="s0"></i>off</span><span><i class="s-"></i>either way</span></div><div id="gbox"></div><button id="gadd">Add a rule</button></div>
 <div id="menu" hidden></div>
 <div id="shade" hidden></div>
 <div id="drop" hidden></div>
@@ -77,7 +90,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <input id="pick" type="file" hidden>
 <script>
 {
-const BUILD=24,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
+const BUILD=25,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -99,6 +112,9 @@ const T={
   // e.len is how many steps it waits. e.line holds the ticks when its output will flip: on then off while it waits,
   // just off while it sends. e.seen is the input last seen.
   timer:{n:'Timer',w:84,h:64,p:[['in',-56,0,'input'],['out',56,0,'output']]},
+  // e.pla is {i,o,r}: inputs, outputs, and rules like "10-:1", one mark per input then one per output.
+  // 1 is on, 0 is off, - does not matter. e.o has one bit per output. Rules are replaced, never edited in place.
+  pla:{n:'PLA',long:'Rule grid (PLA)',f:e=>{let m=0;for(const q of e.pla.r)if(fits(e,q))m|=ticks(e,q);return m}},
   // e.z is how many lines these have. A demux keeps which line it is sending to, counted from 1, or 0 for none.
   mux:{n:'Mux',long:'Multiplexer',f:e=>nets[e.k[aimed(e,e.z)]]},
   demux:{n:'Demux',long:'Demultiplexer',f:e=>nets[e.k[0]]?aimed(e,1)+1:0}
@@ -114,7 +130,19 @@ const aimed=(e,i)=>{let a=0;for(let b=0;1<<b<e.z;b++)a|=nets[e.k[i+b]]<<b;return
 // An IC gets its size and legs from the circuit inside it.
 // An output pin is the same part with its leg on the left.
 const OUT={...T.pin,p:[['pin',-46,0,'']]};
-const kind=e=>e.t==='ic'?e.def.shape:e.t==='pin'&&e.io==='out'?OUT:e.t==='mux'?MUX[e.z]:e.t==='demux'?DEMUX[e.z]:T[e.t];
+const INS=16,OUTS=8,RULES=64,PLAS={};
+const plaShape=({i,o})=>PLAS[i+'x'+o]??=(()=>{const w=108,h=Math.max(i,o)*36+28,legs=(n,t,x,c)=>Array.from({length:n},(_,k)=>[t,x,k*36+42-h/2,c(k)]);
+  return{n:'PLA',w,h,p:[...legs(i,'in',-w/2-14,letter),...legs(o,'out',w/2+14,k=>''+(k+1))]}})();
+const letter=k=>String.fromCharCode(65+k);
+// A row with no conditions is unfinished, so it never fits.
+const fits=(e,q)=>{let any=false;for(let k=0;k<e.pla.i;k++){const c=q[k];if(c==='-')continue;any=true;if((nets[e.k[k]]?'1':'0')!==c)return false}return any};
+const ticks=(e,q)=>{let m=0;for(let k=0;k<e.pla.o;k++)if(q[e.pla.i+1+k]==='1')m|=1<<k;return m};
+const blank=(i,o)=>({i,o,r:['-'.repeat(i)+':'+'1'+'0'.repeat(o-1)]});
+function goodPla(p){
+  const n=(v,d,m)=>Number.isInteger(v)&&v>0&&v<=m?v:d,i=n(p?.i,4,INS),o=n(p?.o,1,OUTS),like=new RegExp('^[01-]{'+i+'}:[01]{'+o+'}$');
+  return{i,o,r:(Array.isArray(p?.r)?p.r:[]).filter(q=>typeof q==='string'&&like.test(q)).slice(0,RULES)};
+}
+const kind=e=>e.t==='pla'?plaShape(e.pla):e.t==='ic'?e.def.shape:e.t==='pin'&&e.io==='out'?OUT:e.t==='mux'?MUX[e.z]:e.t==='demux'?DEMUX[e.z]:T[e.t];
 const label=e=>e.t==='pin'?'Pin '+e.n:kind(e).n;
 // Gates that have the same legs, so one can become another without touching its wires.
 const SWAPS=[['and','or','xor','nand','nor','xnor'],['not','buffer']];
@@ -152,7 +180,9 @@ function compile(){
 }
 function drive(){
   nets.fill(0);const go=[];
-  for(const e of leaves)if(e.o){const q=e.t==='demux'?e.k[Math.log2(e.z)+e.o]:e.q;if(!nets[q]){nets[q]=1;go.push(q)}}
+  for(const e of leaves)if(e.o){
+    if(e.pla){for(let b=0;b<e.pla.o;b++){const q=e.k[e.pla.i+b];if(e.o>>b&1&&!nets[q]){nets[q]=1;go.push(q)}}continue}
+    const q=e.t==='demux'?e.k[Math.log2(e.z)+e.o]:e.q;if(!nets[q]){nets[q]=1;go.push(q)}}
   while(go.length)for(const n of feeds[go.pop()]||[])if(!nets[n]){nets[n]=1;go.push(n)}
 }
 // A wire is on if either end is, even when the output on it is off.
@@ -162,7 +192,7 @@ function step(){
   tick++;let ch=false;
   for(const e of leaves){
     const f=T[e.t].f;let n=e.o;
-    if(e.z)n=f(e);else if(f)n=f(nets[e.k[0]],nets[e.k[1]]);
+    if(e.z||e.pla)n=f(e);else if(f)n=f(nets[e.k[0]],nets[e.k[1]]);
     else if(e.t==='timer'){
       const v=nets[e.k[0]];if(v&&!e.seen&&!e.line.length)e.line.push(tick+e.len-1,tick+e.len-1+PULSE);e.seen=v;
       if(e.line.length)dirty=true;
@@ -176,7 +206,7 @@ function step(){
   if(ch){drive();dirty=true}
 }
 // A freshly loaded circuit settles one gate at a time, so latches pick a state.
-function settle(){for(let i=0;i<60;i++){let ch=false;for(const e of leaves){const f=T[e.t].f;if(!f)continue;const n=e.z?f(e):f(nets[e.k[0]],nets[e.k[1]]);if(n!==e.o){e.o=n;drive();ch=true}}if(!ch)break}}
+function settle(){for(let i=0;i<60;i++){let ch=false;for(const e of leaves){const f=T[e.t].f;if(!f)continue;const n=e.z||e.pla?f(e):f(nets[e.k[0]],nets[e.k[1]]);if(n!==e.o){e.o=n;drive();ch=true}}if(!ch)break}}
 
 /* ---------- editing ---------- */
 const waiting=e=>e.line.map(t=>Math.max(1,t-tick));
@@ -184,9 +214,9 @@ function refill(e,l,seen){
   e.line=(Array.isArray(l)?l:[]).filter(n=>Number.isInteger(n)&&n>0&&n<=LONGEST+PULSE).slice(0,2).sort((a,b)=>a-b).map(n=>n+tick);
   e.seen=seen?1:0;e.o=e.line.length&1;
 }
-const bits=l=>l.map(q=>q.in?bits(q.in):q.t==='demux'?q.o.toString(36):q.t==='timer'?q.o+2*q.seen+(q.line.length?'('+waiting(q).map(n=>n.toString(36)).join('.')+')':''):(q.o?1:0)+(q.on?2:0)).join('');
-const plain=e=>({id:e.id,t:e.t,x:e.x,y:e.y,o:e.t==='demux'?e.o:e.o?1:0,on:e.on?1:0,...e.z&&{z:e.z},...e.t==='timer'&&{len:e.len,line:waiting(e),seen:e.seen},...e.t==='pin'&&{n:e.n,u:e.u,io:e.io},...e.in&&{d:e.def.id,s:bits(e.in)}});
-const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y,e.n,e.io,e.def?.rev,e.z,e.len]),wires.map(w=>[w.a,w.b]),labels,[...defs.values()].map(d=>d.rev)]);
+const bits=l=>l.map(q=>q.in?bits(q.in):q.t==='demux'?q.o.toString(36):q.pla?'0('+q.o.toString(36)+')':q.t==='timer'?q.o+2*q.seen+(q.line.length?'('+waiting(q).map(n=>n.toString(36)).join('.')+')':''):(q.o?1:0)+(q.on?2:0)).join('');
+const plain=e=>({id:e.id,t:e.t,x:e.x,y:e.y,o:e.t==='demux'||e.pla?e.o:e.o?1:0,on:e.on?1:0,...e.z&&{z:e.z},...e.pla&&{pla:e.pla},...e.t==='timer'&&{len:e.len,line:waiting(e),seen:e.seen},...e.t==='pin'&&{n:e.n,u:e.u,io:e.io},...e.in&&{d:e.def.id,s:bits(e.in)}});
+const shape=()=>JSON.stringify([els.map(e=>[e.id,e.t,e.x,e.y,e.n,e.io,e.def?.rev,e.z,e.len,e.pla]),wires.map(w=>[w.a,w.b]),labels,[...defs.values()].map(d=>d.rev)]);
 const snap=()=>({j:JSON.stringify({els:els.map(plain),wires,labels}),h:shape(),defs:[...defs.values()]});
 function restore(s){
   const d=JSON.parse(s.j);defs=new Map(s.defs.map(q=>[q.id,q]));
@@ -210,16 +240,17 @@ function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$(
   const g=p?[p]:m||[],set=g.length?SWAPS.find(f=>g.every(e=>f.includes(e.t))):null;
   $('swap').hidden=!p||!set;$('gswap').hidden=!m||!set;
   if(set)$(p?'oswap':'gswap').replaceChildren(...set.map(t=>{const b=document.createElement('button'),y=g.every(e=>e.t===t);b.textContent=T[t].n;b.dataset.t=t;b.classList.toggle('is',y);b.setAttribute('aria-pressed',y);b.onclick=()=>swap(t);return b}));
-  const bar=m?$('group'):set?$('swap'):p?.z?$('sizes'):p?.len?$('late'):$('tool');
+  $('rules').hidden=!p?.pla||ruling;showGrid();
+  const bar=m?$('group'):p?.pla?$('rules'):set?$('swap'):p?.z?$('sizes'):p?.len?$('late'):$('tool');
   if(m||p){ // Keep the bar on the other half of the screen from what is selected.
     const ys=m?[...m.map(e=>e.y),...(sel.ws||[]).flatMap(i=>{const w=wires.find(w=>w.id===i);return w?[at(w.a).y,at(w.b).y]:[]})]:[p.y],y=ys.reduce((n,v)=>n+v,0)/(ys.length||1),low=y*view.s+view.y>c.clientHeight/2;bar.style.top=low?$('top').offsetHeight+8+'px':'auto';bar.style.bottom=low?'auto':$('parts').offsetHeight+8+'px'}
   soon()}
 // New parts start with whatever was last chosen for that kind of part.
-const LAST='flexsim.last',chosen={mux:4,demux:4,timer:30,pin:'in'};
-try{const q=JSON.parse(localStorage.getItem(LAST))||{};for(const k of['mux','demux'])if(SIZES.includes(q[k]))chosen[k]=q[k];if(q.pin==='out')chosen.pin='out';if(Number.isInteger(q.timer)&&q.timer>0&&q.timer<=LONGEST)chosen.timer=q.timer}catch{}
+const LAST='flexsim.last',chosen={mux:4,demux:4,timer:30,pla:[4,1],pin:'in'};
+try{const q=JSON.parse(localStorage.getItem(LAST))||{};for(const k of['mux','demux'])if(SIZES.includes(q[k]))chosen[k]=q[k];if(Array.isArray(q.pla)){const p=goodPla({i:q.pla[0],o:q.pla[1]});chosen.pla=[p.i,p.o]}if(q.pin==='out')chosen.pin='out';if(Number.isInteger(q.timer)&&q.timer>0&&q.timer<=LONGEST)chosen.timer=q.timer}catch{}
 function chose(k,v){chosen[k]=v;try{localStorage.setItem(LAST,JSON.stringify(chosen))}catch{}sized()}
 const sized=()=>{for(const k of['timer','mux','demux']){const b=document.querySelector('#ics [data-part='+k+']');if(b)b.textContent=T[k].n+' '+chosen[k]}};
-const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid();e.io=chosen.pin}else if(t==='mux'||t==='demux')e.z=chosen[t];else if(t==='timer'){e.len=chosen.timer;e.line=[];e.seen=0}else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
+const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid();e.io=chosen.pin}else if(t==='mux'||t==='demux')e.z=chosen[t];else if(t==='pla')e.pla=blank(...chosen.pla);else if(t==='timer'){e.len=chosen.timer;e.line=[];e.seen=0}else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
 const link=(a,b)=>{const w={id:nextId++,a,b};wires.push(w);return w};
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const linked=(a,b)=>wires.some(w=>same(w.a,a)&&same(w.b,b)||same(w.a,b)&&same(w.b,a));
@@ -437,10 +468,11 @@ function part(e,v,on){const D=kind(e),x=e.x-D.w/2,y=e.y-D.h/2;g.textAlign='cente
       const lit=e.t==='lamp'?v(0):e.t==='switch'||e.t==='button'?0:e.o;
       box(x,y,D.w,D.h,e.t==='lamp'?24:7);g.fillStyle=lit&&(e.t==='lamp'||e.t==='clock')?COL.on:e.t==='lamp'?'#3c5a52':COL.block;g.fill();
       if(on){g.lineWidth=4;g.strokeStyle=COL.sel;g.stroke()}
-      if(e.t==='ic'||e.z){
+      if(e.t==='ic'||e.z||e.pla){
         box(x,y,D.w,D.h,7);g.fillStyle='#0a1512';g.fill();g.lineWidth=on?4:2;g.strokeStyle=on?COL.sel:'#9fbdb3';g.stroke();
         g.fillStyle=COL.block;g.font='600 14px system-ui,sans-serif';g.fillText(D.n,e.x,y+15);
         g.font='13px system-ui,sans-serif';for(const p of D.p){g.textAlign=p[1]<0?'left':'right';g.fillText(p[3],e.x+(p[1]<0?8-D.w/2:D.w/2-8),e.y+p[2]+1)}
+        if(e.pla){const n=e.pla.r.length;g.textAlign='center';g.fillStyle='#9fbdb3';g.fillText(n,e.x,e.y+7);g.fillText(n===1?'rule':'rules',e.x,e.y+22)}
         if(e.z){ // Show which line is picked right now.
           const s0=e.t==='mux'?e.z:1;let a=0;for(let b=0;1<<b<e.z;b++)a|=(v(s0+b)?1:0)<<b;
           const from=e.t==='mux'?a:0,to=e.t==='mux'?D.p.length-1:Math.log2(e.z)+1+a,A=D.p[from],B=D.p[to],x0=e.x-(e.t==='mux'?28:26),x1=e.x+(e.t==='mux'?20:28);
@@ -544,18 +576,19 @@ function unpack(d){
 /* ---------- ICs ---------- */
 // Each IC is a full copy of a saved circuit, kept inside this one, so deleting the original changes nothing.
 const LIMIT=50000,uid=()=>Math.random().toString(36).slice(2,10),many=(n,w)=>n+' '+w+(n===1?'':'s');
-const copy=l=>l.map(q=>({t:q.t,o:q.o,on:q.on,z:q.z,...q.t==='timer'&&{len:q.len,line:[],seen:q.seen,o:0},def:q.def,in:q.in&&copy(q.in)}));
+const copy=l=>l.map(q=>({t:q.t,o:q.o,on:q.on,z:q.z,pla:q.pla,...q.t==='timer'&&{len:q.len,line:[],seen:q.seen,o:0},def:q.def,in:q.in&&copy(q.in)}));
 const count=l=>l.reduce((n,e)=>n+(e.def?e.def.size:1),0);
 const freeName=()=>{for(let i=0;;i++){const n=i<26?String.fromCharCode(65+i):'P'+(i+1);if(!els.some(e=>e.t==='pin'&&e.n===n))return n}};
 const valid=(e,D)=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&(e.t==='ic'?D.has(e.d):Object.hasOwn(T,e.t));
 function bare(e,D){
   const q={t:e.t,x:e.x,y:e.y,o:e.o?1:0,on:e.on?1:0};
   if(e.t==='mux'||e.t==='demux'){q.z=SIZES.includes(e.z)?e.z:4;if(e.t==='demux')q.o=Number.isInteger(e.o)&&e.o>0&&e.o<=q.z?e.o:0}
+  if(e.t==='pla'){q.pla=goodPla(e.pla);q.o=Number.isInteger(e.o)?e.o&(1<<q.pla.o)-1:0}
   if(e.t==='timer'){q.len=Number.isInteger(e.len)&&e.len>0&&e.len<=LONGEST?e.len:30;refill(q,e.line,e.seen)}
   if(e.t==='pin'){q.n=String(e.n||'Pin').slice(0,12);q.u=String(e.u||uid());q.io=e.io==='out'?'out':'in'}
   if(e.t==='ic'){q.def=D.get(e.d);q.in=copy(q.def.els);
     const S=typeof e.s==='string'?e.s.match(/[0-9a-z](\([0-9a-z.]*\))?/g)||[]:[];
-    if(S.length===q.def.size){let i=0;const put=l=>l.forEach(p=>{if(p.in)put(p.in);else if(p.t==='demux'){const v=parseInt(S[i++],36);p.o=v<=p.z?v:0}else if(p.t==='timer'){const v=S[i++];refill(p,v.length>1?v.slice(2,-1).split('.').map(n=>parseInt(n,36)):[],+v[0]>>1)}else{const v=+S[i++]||0;p.o=v&1;p.on=v>>1&1}});put(q.in)}}
+    if(S.length===q.def.size){let i=0;const put=l=>l.forEach(p=>{if(p.in)put(p.in);else if(p.t==='demux'){const v=parseInt(S[i++],36);p.o=v<=p.z?v:0}else if(p.pla)p.o=(parseInt(S[i++].slice(2),36)||0)&(1<<p.pla.o)-1;else if(p.t==='timer'){const v=S[i++];refill(p,v.length>1?v.slice(2,-1).split('.').map(n=>parseInt(n,36)):[],+v[0]>>1)}else{const v=+S[i++]||0;p.o=v&1;p.on=v>>1&1}});put(q.in)}}
   return q;
 }
 const higher=(a,b)=>a.y-b.y||a.x-b.x;
@@ -582,13 +615,13 @@ function makeDef(name,d,id=0,depth=0){
   const w=Math.ceil(Math.max(84,wide([short],'600 14px')+24,wide(L.map(p=>p.n),'13px')+wide(R.map(p=>p.n),'13px')+36)/12)*12,h=Math.max(L.length,R.length,1)*36+28;
   const legs=(l,x)=>l.map((p,i)=>['ic',x,i*36+42-h/2,p.n]);
   return{id,rev:++revs,name,doc,size,els:E,wires:W,pins:[...L,...R],shape:{n:short,w,h,p:[...legs(L,-w/2-14),...legs(R,w/2+14)]},
-    kinds:E.map(e=>e.t+(e.z||'')).join(),sig:JSON.stringify(doc,(k,v)=>k==='o'||k==='s'||k==='line'||k==='seen'?undefined:v&&v.t==='pin'?{...v,on:0}:v)};
+    kinds:E.map(e=>e.t+(e.z||'')+(e.pla?e.pla.i+'x'+e.pla.o:'')).join(),sig:JSON.stringify(doc,(k,v)=>k==='o'||k==='s'||k==='line'||k==='seen'?undefined:v&&v.t==='pin'?{...v,on:0}:v)};
 }
 let rowSig=null;
 function icRow(){
   const l=[...defs.values()],q=l.map(d=>d.rev).join();if(q===rowSig)return;rowSig=q;
   if($('info').dataset.t?.startsWith('ic:')&&!$('info').hidden)info();
-  $('ics').replaceChildren(...['timer','mux','demux'].map(t=>{const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);return b}),...l.map(d=>{const b=document.createElement('button');b.className='ic';b.textContent=d.name;b.dataset.part='ic:'+d.id;grabbable(b,'ic:'+d.id);return b}));
+  $('ics').replaceChildren(...['timer','mux','demux','pla'].map(t=>{const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);return b}),...l.map(d=>{const b=document.createElement('button');b.className='ic';b.textContent=d.name;b.dataset.part='ic:'+d.id;grabbable(b,'ic:'+d.id);return b}));
   sized();
 }
 function bring(name,doc){
@@ -639,13 +672,14 @@ function setLen(n){
 const nudge=(n,d)=>{const u=(d>0?n:n-1)<10?1:(d>0?n:n-1)<60?5:30;return d>0?Math.floor(n/u)*u+u:Math.ceil(n/u)*u-u};
 $('less').onclick=()=>setLen(nudge(by.get(sel.e).len,-1));$('more').onclick=()=>setLen(nudge(by.get(sel.e).len,1));
 $('len').onclick=()=>{const e=by.get(sel?.e);if(e?.len){ask('How many steps?','30 steps is one second at Normal speed. The most is '+LONGEST+'.',[['Set',v=>/^\d+$/.test(v)&&+v>0?setLen(+v):say('That was not a whole number of steps')],['Cancel']],''+e.len);$('aname').inputMode='numeric'}};
-function resize(e,z){
-  if(e.z===z)return;const s=snap(),old=kind(e).p,loose=new Map();
-  // Wires follow their leg by name. If the leg is gone, the end stays where it was, on a node.
-  const spots=old.map((_,i)=>at([e.id,i]));e.z=z;const now=kind(e).p,m=old.map(p=>now.findIndex(q=>q[3]===p[3]));
+// Change a part's legs. Wires follow their leg by name. If the leg is gone, the end stays where it was, on a node.
+function releg(e,change){
+  const s=snap(),old=kind(e).p,loose=new Map(),spots=old.map((_,i)=>at([e.id,i]));change();
+  const now=kind(e).p,m=old.map(p=>now.findIndex(q=>q[3]===p[3]&&q[0]===p[0]));
   const go=t=>{if(t[0]!==e.id)return t;const i=t[1];if(m[i]>=0)return[e.id,m[i]];if(!loose.has(i))loose.set(i,add('node',spots[i].x,spots[i].y).id);return[loose.get(i),0]};
-  wires=wires.map(w=>({...w,a:go(w.a),b:go(w.b)}));e.o=0;compile();keep(s);ui();say(label(e)+' has '+z+' lines'+(loose.size?'. '+many(loose.size,'leg')+' left loose':''));
+  wires=wires.map(w=>({...w,a:go(w.a),b:go(w.b)}));e.o=0;compile();keep(s);ui();return loose.size?'. '+many(loose.size,'leg')+' left loose':'';
 }
+function resize(e,z){if(e.z!==z)say(label(e)+' has '+z+' lines'+releg(e,()=>e.z=z))}
 document.querySelectorAll('#sizes button').forEach(b=>b.onclick=()=>{const e=by.get(sel?.e);if(e?.z){chose(e.t,+b.dataset.z);resize(e,+b.dataset.z)}});
 document.querySelectorAll('#io button').forEach(b=>b.onclick=()=>{
   const e=by.get(sel?.e);if(e?.t!=='pin')return;chose('pin',b.dataset.io);const s=snap();e.io=b.dataset.io;compile();keep(s);ui();say(label(e)+': '+place(e))});
@@ -656,6 +690,62 @@ function swap(t){
   const l=(sel?.m||[sel?.e]).map(i=>by.get(i)),set=SWAPS.find(f=>f.includes(t));if(!l.length||l.some(e=>!set.includes(e?.t)))return;
   const was=label(l[0]),s=snap();for(const e of l)e.t=t;compile();keep(s);ui();
   say(l.length>1?many(l.length,'gate')+' set to '+T[t].n:was===T[t].n?'Already '+was:was+' is now '+T[t].n);
+}
+/* ---------- rule grid ---------- */
+let ruling=0,paint=null;
+const list=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
+function tell(e,n){
+  const q=e.pla.r[n];if(!q)return'';const f=c=>[...q.slice(0,e.pla.i)].flatMap((v,k)=>v===c?[letter(k)]:[]),on=f('1'),off=f('0'),out=[...q.slice(e.pla.i+1)].flatMap((v,k)=>v==='1'?[k+1]:[]);
+  if(!on.length&&!off.length)return'Rule '+(n+1)+': pick at least one input.';
+  return'Rule '+(n+1)+': when '+[on.length&&list(on)+(on.length>1?' are':' is')+' on',off.length&&list(off)+(off.length>1?' are':' is')+' off'].filter(Boolean).join(' and ')+', '+(out.length?'turn on output '+list(out)+'.':'nothing. Tick an output.');
+}
+const nowPla=()=>{const e=by.get(ruling);return e?.pla?e:null};
+function setRules(e,r2){const s=snap();e.pla={...e.pla,r:r2};keep(s);ui()}
+function openGrid(){const e=by.get(sel?.e);if(!e?.pla)return;ruling=e.id;ui();$('gbox').scrollTop=0;$('gsay').textContent=e.pla.r.length?'Tap a square to change it, or slide across a row to fill it.':'Add a rule to start.'}
+function closeGrid(){ruling=0;paint=null;ui()}
+function showGrid(){
+  const e=nowPla(),m=$('grid');if(!e){ruling=0;m.hidden=true;return}
+  m.hidden=false;m.style.top=$('top').offsetHeight+'px';const{i,o,r}=e.pla,el=(t,c,x)=>{const q=document.createElement(t);if(c)q.className=c;if(x!==undefined)q.textContent=x;return q};
+  $('gsize').replaceChildren(...[['input',i,INS,v=>grow(v,o)],['output',o,OUTS,v=>grow(i,v)]].map(([n,v,max,f])=>{
+    const d=el('div'),b=(t,k,l)=>{const q=el('button','',t);q.setAttribute('aria-label',l+' '+n+'s');q.disabled=v+k<1||v+k>max;q.onclick=()=>f(v+k);return q};d.append(b('\u2212',-1,'Fewer'),el('span','',many(v,n)),b('+',1,'More'));return d}));
+  const top=el('div','line top');top.append(el('span','no'));for(let k=0;k<i;k++)top.append(el('span','in',letter(k)));top.append(el('span','gap'));for(let k=0;k<o;k++)top.append(el('span','out',k+1));
+  const rows=r.map((q,n)=>{
+    const l=el('div','line'),no=el('button','no',n+1);no.setAttribute('aria-label','Rule '+(n+1)+' options');no.onclick=()=>ruleMenu(n);l.append(no);
+    [...q].forEach((v,k)=>{if(v===':'){l.append(el('span','gap'));return}
+      const b=el('button',(k<i?'s':'t')+v);b.dataset.n=n;b.dataset.k=k;b.setAttribute('aria-label',(k<i?letter(k)+' ':'Output '+(k-i)+' ')+(k<i?{1:'on',0:'off','-':'either way'}[v]:v==='1'?'ticked':'not ticked'));b.onclick=ev=>{if(!ev.detail){put(n,[[k,after(k<i,v)]])}};l.append(b)});
+    return l});
+  const y=$('gbox').scrollTop,x=$('gbox').scrollLeft;$('gbox').replaceChildren(top,...rows);$('gbox').scrollTop=y;$('gbox').scrollLeft=x;$('gadd').disabled=r.length>=RULES;lights();
+}
+// Follow the running circuit: which legs are on, and which rules fit right now.
+function lights(){
+  const e=nowPla();if(!e||!e.k)return;
+  document.querySelectorAll('#gbox .top .in').forEach((q,k)=>q.classList.toggle('lit',!!nets[e.k[k]]));document.querySelectorAll('#gbox .top .out').forEach((q,k)=>q.classList.toggle('lit',!!nets[e.k[e.pla.i+k]]));
+  document.querySelectorAll('#gbox .line:not(.top)').forEach((q,n)=>q.classList.toggle('fit',!!e.pla.r[n]&&fits(e,e.pla.r[n])&&ticks(e,e.pla.r[n])>0));
+}
+const after=(input,v)=>input?{'-':'1',1:'0',0:'-'}[v]:v==='1'?'0':'1';
+function put(n,marks){const e=nowPla();if(!e)return;const q=[...e.pla.r[n]];for(const[k,v]of marks)q[k]=v;setRules(e,e.pla.r.map((x,j)=>j===n?q.join(''):x));$('gsay').textContent=tell(e,n)}
+function grow(i,o){
+  const e=nowPla();if(!e)return;chose('pla',[i,o]);
+  const m=releg(e,()=>{e.pla={i,o,r:e.pla.r.map(q=>{const[a,b]=q.split(':');return a.slice(0,i).padEnd(i,'-')+':'+b.slice(0,o).padEnd(o,'0')})}});$('gsay').textContent=many(i,'input')+', '+many(o,'output')+m;
+}
+function ruleMenu(n){
+  const e=nowPla();if(!e)return;const r=e.pla.r;
+  ask('Rule '+(n+1),tell(e,n).replace(/^Rule \d+: /,'').replace(/^./,c=>c.toUpperCase()),[['Copy',()=>{if(r.length<RULES){setRules(e,[...r.slice(0,n+1),r[n],...r.slice(n+1)]);$('gbox').children[n+2]?.scrollIntoView({block:'nearest'});$('gsay').textContent='Copied to rule '+(n+2)+'.'}}],['Delete',()=>{setRules(e,r.filter((_,j)=>j!==n));$('gsay').textContent='Rule '+(n+1)+' deleted. Undo brings it back.'}],['Cancel']]);
+}
+$('gadd').onclick=()=>{const e=nowPla();if(!e||e.pla.r.length>=RULES)return;const r=e.pla.r;setRules(e,[...r,'-'.repeat(e.pla.i)+':'+(r.length?r[r.length-1].split(':')[1]:'1'+'0'.repeat(e.pla.o-1))]);$('gbox').scrollTop=1e6;$('gsay').textContent=tell(e,r.length)};
+$('gdone').onclick=closeGrid;$('open').onclick=openGrid;
+{ // Tap a square to step it. Slide sideways to give the rest of the row the same mark.
+  const box=$('gbox'),cell=(x,y)=>{const q=document.elementFromPoint(x,y);return q?.dataset?.k!==undefined&&box.contains(q)?q:null};
+  box.addEventListener('pointerdown',ev=>{const q=cell(ev.clientX,ev.clientY),e=nowPla();if(paint||!q||!e)return;const n=+q.dataset.n,k=+q.dataset.k;paint={id:ev.pointerId,n,k,last:k,in:k<e.pla.i,v:after(k<e.pla.i,e.pla.r[n][k]),x:ev.clientX,y:ev.clientY,all:new Set([k])}});
+  addEventListener('pointermove',ev=>{
+    if(paint?.id!==ev.pointerId)return;const e=nowPla();if(!e){paint=null;return}
+    const row=box.querySelector('[data-n="'+paint.n+'"]'),r=row?.getBoundingClientRect(),q=r&&cell(ev.clientX,r.top+r.height/2);if(!q||+q.dataset.n!==paint.n)return;
+    const k=+q.dataset.k;if(k===paint.last&&!paint.far)return;paint.far=true;
+    for(let j=Math.min(k,paint.last);j<=Math.max(k,paint.last);j++)if(j!==e.pla.i&&j<e.pla.i===paint.in)paint.all.add(j);
+    paint.last=k;for(const j of paint.all){const c=box.querySelector('[data-n="'+paint.n+'"][data-k="'+j+'"]');if(c)c.className=(paint.in?'s':'t')+paint.v}
+  });
+  const up=ev=>{if(paint?.id!==ev.pointerId)return;const p=paint;paint=null;if(ev.type==='pointercancel'){showGrid();return}if(p.far||Math.hypot(ev.clientX-p.x,ev.clientY-p.y)<MOVE)put(p.n,[...p.all].map(k=>[k,p.v]))};
+  addEventListener('pointerup',up);addEventListener('pointercancel',up);
 }
 $('dup').onclick=duplicate;
 $('ren').onclick=()=>{const e=by.get(sel?.e);if(e?.t==='pin')ask('Name this pin','',[['Save',n=>{const s=snap();e.n=n.slice(0,12);keep(s);ui();say('Named '+e.n)}],['Cancel']],e.n)};
@@ -799,6 +889,7 @@ const ABOUT={
   node:'A point where wires join. If anything on it is on, every input and node wired to it is on too. Outputs only send, so they never get turned on by it.\n\nUse it to bend or branch a wire, or to combine outputs. Two outputs wired straight to each other do nothing, but wired to the same node, either one turns it on.',
   buffer:'Copies its input to its output, one step later. Use it to pass a signal along without joining what is on each side.',
   timer:'A signal starts it. It waits, then sends one short pulse of 4 steps. Anything else that comes in before it finishes is ignored, and holding the input on only counts once. The strip on it fills up while it waits.\n\nTap one on the canvas to change the wait, up to 9999 steps. Tap the number on the bar to type one in. 30 steps is one second at Normal speed. New ones start at the wait you last chose, shown on the button.',
+  pla:'A grid where you write the rules yourself. Each row is one rule. For every input, pick on, off or either way, then tick the outputs that rule turns on.\n\nAn output is on whenever any of its rules fits. So squares in the same row mean "and", and separate rows mean "or". A row with no inputs picked does nothing.\n\nTap one on the canvas, then Edit rules. It can have up to 16 inputs, 8 outputs and 64 rules. New ones start with the number of legs you last chose. It answers one step after its inputs change.',
   mux:'Many lines in, one out. Copies the chosen line to Out and ignores the rest.\n\nThe S legs choose which one. Add up the numbers of the S legs that are on: S1 and S2 together pick line 3, and none on picks line 0.\n\nTap one on the canvas to give it 2, 4, 8 or 16 lines. New ones start at the size you last chose, shown on the button. It answers one step after its inputs change.',
   demux:'One line in, many out. Sends In to the chosen line and keeps the rest off.\n\nThe S legs choose which one. Add up the numbers of the S legs that are on: S1 and S2 together pick line 3, and none on picks line 0.\n\nTap one on the canvas to give it 2, 4, 8 or 16 lines. New ones start at the size you last chose, shown on the button. It answers one step after its inputs change.',
   not:'Gives the opposite of its input, so it is on when nothing is connected.'+LATE,
@@ -848,6 +939,14 @@ function picture(t){
     part({t:'ic',x:310,y:0,def:{shape:{n:'IC',w:84,h:100,p:[['ic',-56,-8,'A'],['ic',-56,28,'B'],['ic',56,-8,'S']]}}},()=>0);g.restore();
     text('pins in your circuit',W/2-94*z,122,COL.dim);text('its legs',W/2+124*z,122,COL.dim);
     k.setAttribute('aria-label','Input pins A above B and output pin S become an IC with A above B on the left and S on the right');
+  }else if(t==='pla'){
+    // The grid in the middle says the same thing as the words beside it.
+    const x0=Math.max(10,W/2-172),c=28,rows=[['1','1','-','1'],['-','0','1','1']],X=k=>x0+k*(c+3)+(k===3?8:0);
+    ['A','B','C','1'].forEach((q,k)=>text(q,X(k)+c/2,20,COL.block));
+    rows.forEach((q,n)=>q.forEach((v,k)=>{const x=X(k),y=36+n*(c+14);box(x,y,c,c,4);g.fillStyle=v==='1'?COL.on:v==='0'?COL.block:'#1f3f37';g.fill();g.lineWidth=3;g.strokeStyle=v==='-'?'#6f9187':COL.ink;g.beginPath();
+      if(k===3){g.moveTo(x+8,y+14);g.lineTo(x+13,y+20);g.lineTo(x+21,y+8)}else if(v==='1'){g.moveTo(x+14,y+8);g.lineTo(x+14,y+20)}else if(v==='0')g.arc(x+14,y+14,5,0,7);else{g.moveTo(x+10,y+14);g.lineTo(x+18,y+14)}g.stroke()}));
+    g.textAlign='left';g.fillStyle=COL.block;g.font='14px system-ui,sans-serif';g.fillText('A and B are on',X(4)+10,50);g.fillText('C is on and B is off',X(4)+10,92);g.fillStyle=COL.dim;g.fillText('or',X(4)+10,71);
+    k.setAttribute('aria-label','Output 1 turns on when A and B are on, or when C is on and B is off');
   }else if(t==='timer'){
     const w=W/20,wave=(y,l,n)=>{g.beginPath();g.moveTo(48,y);for(const[x,q]of l){g.lineTo(x*w,y);g.lineTo(x*w,y-24);g.lineTo((x+q)*w,y-24);g.lineTo((x+q)*w,y)}g.lineTo(W-14,y);g.lineWidth=3.5;g.strokeStyle=COL.on;g.stroke();text(n,26,y-10,COL.block)};
     wave(44,[[4,2.5],[8,2],[11,1]],'in');wave(96,[[14,.7]],'out');
@@ -887,7 +986,7 @@ $('redo').onclick=()=>{if(redo.length){undo.push(snap());restore(redo.pop());say
 addEventListener('resize',()=>{dirty=true;if(!$('info').hidden)info()});
 
 let last=performance.now(),owed=0;
-function frame(t){animate((t-last)/1000);owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw()}requestAnimationFrame(frame)}
+function frame(t){animate((t-last)/1000);owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw();if(ruling)lights()}requestAnimationFrame(frame)}
 compile();clean=shape();const back=resume();ui();say('Build '+BUILD+(back?'. Back where you left off':'. Drag parts up, tap one to look it up'));requestAnimationFrame(frame);
 // Read-only look inside, for automated checks.
 window.sim={state:()=>({els:els.map(({def,in:_,...e})=>({...e,ic:def?.name,pins:def?.pins.map(p=>p.n),at:kind({...e,def}).p.map(p=>[p[1],p[2]]),v:e.k.map(k=>nets[k])})),wires:wires.map(w=>({...w,v:lit(w),c:curve(at(w.a),at(w.b)).map(p=>[p.x,p.y])})),view:{...view},sel,jumps,name:fileName,changed:changed()}),look:go};
