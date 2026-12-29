@@ -6,7 +6,7 @@ it does; this shows what was meant.
 - **[Owner]** The owner asked for this. Don't change it without asking.
 - **[Default]** An assistant picked it and the owner has used it since. Reasonable to revisit, but ask.
 
-Covers Build 1 to Build 21. When a decision changes, update its entry and add the old version to
+Covers Build 1 to Build 22. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
 "Tried or considered, and dropped", so nobody brings it back by accident.
 
 
@@ -107,6 +107,15 @@ Covers Build 1 to Build 21. When a decision changes, update its entry and add th
 - **[Default] Duplicate** copies the parts and the wires between them. ICs keep their memory. Pins get
   new names.
 
+- **[Owner] Settings for a whole selection are added one at a time, only when asked for (Build 22).** A
+  control for every part and option would turn the bar into a crowded menu. Don't add others because they
+  seem useful or to match an existing one. An on/off control for all selected parts was specifically ruled
+  out for now.
+- **[Owner] The first one: setting pins to Input or Output.** It shows only when the selected parts are all
+  pins. Selected wires are ignored. It *sets* every pin to the chosen side and never flips them, so pins
+  that start out different all end up the same.
+  - **[Default]** Neither side is lit while the pins differ. The whole change is one Undo, and it counts as
+    the last choice for new pins. Nodes are parts, so having one in the selection hides it.
 
 ## Screen
 
