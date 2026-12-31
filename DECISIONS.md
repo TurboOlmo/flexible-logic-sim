@@ -6,7 +6,7 @@ it does; this shows what was meant.
 - **[Owner]** The owner asked for this. Don't change it without asking.
 - **[Default]** An assistant picked it and the owner has used it since. Reasonable to revisit, but ask.
 
-Covers Build 1 to Build 26. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
+Covers Build 1 to Build 27. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
 "Tried or considered, and dropped", so nobody brings it back by accident.
 
 
@@ -86,6 +86,13 @@ Covers Build 1 to Build 26. **[Owner]** Every new decision gets logged here as i
 
 ### Adding and removing parts
 - **[Owner] Drag parts up from the tray.** The part appears under the finger once it leaves the tray.
+- **[Owner] The tray scrolls sideways instead of its buttons getting smaller (Build 27).** Move a finger
+  sideways to scroll, up to pull a part out. No scroll bar, because the screen is already crowded.
+- **[Owner] There is slack between the two**, so neither happens by accident. **[Default]** It decides after 10
+  pixels if the direction is clear (one way at least 1.5 times the other), waits up to 26 on a diagonal,
+  then keeps to that choice. A scroll becomes a pull only once the finger is 40 pixels above the tray.
+  - **[Default]** The edges fade when there is more that way. Everything scrolls together: controls on
+    top, two-input gates in the middle, the rest below, then ICs to the right.
 - **[Owner] A new part is not selected once it's dropped**, so a wire can be pulled right away. Undo covers
   mistakes.
 - **[Owner] Tapping a tray button explains the part**, with a small diagram. This is the documentation, so

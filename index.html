@@ -20,7 +20,7 @@ canvas{flex:1;min-height:0;width:100%;display:block}
 #top{background:#1b3a33;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
 #say{margin:0 4px 8px;height:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .row{display:flex;gap:4px}.row+.row{margin-top:4px}
-#ics[hidden]{display:none}#parts{position:relative;background:#1b3a33;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+#parts{position:relative;background:#1b3a33;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
 button{flex:1;min-width:0;height:44px;padding:0;border:0;border-radius:6px;background:#2d574d;color:inherit;font:600 13px system-ui,sans-serif}
 button:active{background:#43796c}
 button:disabled{opacity:.35}
@@ -31,7 +31,8 @@ button:focus-visible{outline:2px solid #5cc8ff}
 #tool,#group,#sizes,#late,#swap,#rules{position:absolute;left:0;right:0;width:290px;margin:auto;display:flex;gap:8px;padding:6px;border-radius:10px;background:#1b3a33;border:2px solid #5cc8ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 #io{flex:2;display:flex;border-radius:6px;background:#10231f}#io button{background:none;color:#b9d3ca}#io button.is{background:#5cc8ff;color:#10231f}
 #group{flex-wrap:wrap}#gio,#gswap{flex:1 0 100%}#gio[hidden],#gswap[hidden],#swap[hidden],#rules[hidden],#grid[hidden]{display:none}#rules{width:180px}#swap .seg button,#gswap button{font-size:13px}#sizes{align-items:center}#sizes span{flex:.6;text-align:center;font-weight:600}#sizes[hidden],#late[hidden]{display:none}#less,#more{font-size:22px}#len{flex:2.4;font-size:15px;line-height:18px}#len small{display:block;font:400 13px/16px system-ui,sans-serif;color:#b9d3ca}.seg{flex:3;display:flex;border-radius:6px;background:#10231f}.seg button{background:none;color:#b9d3ca;font-size:15px}.seg button.is{background:#5cc8ff;color:#10231f}#group{align-items:center}#group span{flex:1.2;text-align:center;font-weight:600}#group[hidden],#dup[hidden],#tool[hidden],#irm[hidden]{display:none}
-#ics{overflow-x:auto;touch-action:pan-x}#ics button{flex:0 0 auto;min-width:64px;max-width:150px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:pan-x}#ics .ic{background:#0a1512;border:2px solid #9fbdb3}#ics .ic.open{border-color:#5cc8ff}
+#tray{display:grid;grid-template-rows:repeat(3,44px);grid-auto-flow:column;grid-auto-columns:max-content;gap:4px;padding:0 8px;overflow-x:auto;scrollbar-width:none;--l:0px;--r:0px;-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--l),#000 calc(100% - var(--r)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--l),#000 calc(100% - var(--r)),transparent)}#tray::-webkit-scrollbar{display:none}#tray.l{--l:28px}#tray.r{--r:28px}
+#tray button{width:100%;min-width:62px;max-width:150px;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tray .ic{white-space:normal}#tray .ic span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:16px;overflow-wrap:anywhere;pointer-events:none}#tray .ic{background:#0a1512;border:2px solid #9fbdb3}#tray .ic.open{border-color:#5cc8ff}
 #irm{width:100%;margin-top:10px}#drop button:disabled{opacity:.35}
 #shade{position:absolute;inset:0;background:rgba(0,0,0,.35)}#shade[hidden],#drop[hidden],#ask[hidden]{display:none}
 #drop{position:absolute;left:8px;width:220px;background:#1b3a33;border:2px solid #5cc8ff;border-radius:10px;padding:6px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
@@ -75,7 +76,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <div id="top"><p id="say" aria-live="polite"></p><div class="row">
 <button id="file" class="two" aria-haspopup="true"><small>File</small><span id="fname">Untitled</span></button><label id="speedbox"><small>Speed</small><span id="speedname">Normal</span><select id="speed" aria-label="Speed"></select></label><button id="undo">Undo</button><button id="redo">Redo</button><button id="del">Delete</button></div></div>
 <canvas id="c" aria-label="Circuit"></canvas>
-<div id="parts"><div id="bin">Let go to remove</div></div>
+<div id="parts"><div id="tray"></div><div id="bin">Let go to remove</div></div>
 <div id="info" role="dialog" aria-labelledby="iname" hidden><button id="iclose">Close</button><h2 id="iname"></h2><canvas id="idraw" role="img"></canvas><p id="itext"></p><p id="ifoot">To add one, drag it up from its button.</p><button id="irm" hidden>Remove from this circuit</button></div>
 <div id="late" hidden><button id="less" aria-label="Shorter">&minus;</button><button id="len" aria-label="Type the delay"></button><button id="more" aria-label="Longer">+</button></div>
 <div id="sizes" hidden><span>Lines</span><div class="seg" role="group" aria-label="Number of lines"><button data-z="2">2</button><button data-z="4">4</button><button data-z="8">8</button><button data-z="16">16</button></div></div>
@@ -91,7 +92,7 @@ button:focus-visible{outline:2px solid #5cc8ff}
 <input id="pick" type="file" hidden>
 <script>
 {
-const BUILD=26,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
+const BUILD=27,$=i=>document.getElementById(i),c=$('c');let g=c.getContext('2d');
 const COL={bg:'#10231f',grid:'#2d4a43',block:'#e9f5ef',ink:'#10231f',off:'#ffffff',on:'#35e07f',drop:'#ff8a3d',sel:'#5cc8ff',dim:'#9fbdb3'};
 // Finger distances, in screen pixels, so they stay the same at any zoom.
 const START=22,TARGET=24,TOWIRE=13,MOVE=8,SNAP=12,TWO=[['in',-46,-16,'input A'],['in',-46,16,'input B'],['out',46,0,'output']],ONE=[['in',-46,0,'input'],['out',46,0,'output']];
@@ -250,7 +251,7 @@ function ui(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$(
 const LAST='flexsim.last',chosen={mux:4,demux:4,timer:30,pla:[4,1],pin:'in'};
 try{const q=JSON.parse(localStorage.getItem(LAST))||{};for(const k of['mux','demux'])if(SIZES.includes(q[k]))chosen[k]=q[k];if(Array.isArray(q.pla)){const p=goodPla({i:q.pla[0],o:q.pla[1]});chosen.pla=[p.i,p.o]}if(q.pin==='out')chosen.pin='out';if(Number.isInteger(q.timer)&&q.timer>0&&q.timer<=LONGEST)chosen.timer=q.timer}catch{}
 function chose(k,v){chosen[k]=v;try{localStorage.setItem(LAST,JSON.stringify(chosen))}catch{}sized()}
-const sized=()=>{for(const k of['timer','mux','demux']){const b=document.querySelector('#ics [data-part='+k+']');if(b)b.textContent=T[k].n+' '+chosen[k]}};
+const sized=()=>{for(const k of['timer','mux','demux']){const b=document.querySelector('#tray [data-part='+k+']');if(b)b.textContent=T[k].n+' '+chosen[k]}};
 const add=(t,x,y)=>{const e={id:nextId++,t,x,y,o:0,on:0};if(t==='pin'){e.n=freeName();e.u=uid();e.io=chosen.pin}else if(t==='mux'||t==='demux')e.z=chosen[t];else if(t==='pla')e.pla=blank(...chosen.pla);else if(t==='timer'){e.len=chosen.timer;e.line=[];e.seen=0}else if(t.startsWith('ic:')){e.t='ic';e.def=defs.get(+t.slice(3));e.in=copy(e.def.els)}els.push(e);by.set(e.id,e);return e};
 const link=(a,b)=>{const w={id:nextId++,a,b};wires.push(w);return w};
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
@@ -622,7 +623,8 @@ let rowSig=null;
 function icRow(){
   const l=[...defs.values()],q=l.map(d=>d.rev).join();if(q===rowSig)return;rowSig=q;
   if($('info').dataset.t?.startsWith('ic:')&&!$('info').hidden)info();
-  $('ics').replaceChildren(...['timer','mux','demux','pla'].map(t=>{const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);return b}),...l.map(d=>{const b=document.createElement('button');b.className='ic';b.textContent=d.name;b.dataset.part='ic:'+d.id;grabbable(b,'ic:'+d.id);return b}));
+  document.querySelectorAll('#tray .ic').forEach(b=>b.remove());
+  $('tray').append(...l.map(d=>{const b=document.createElement('button');b.className='ic';const n=document.createElement('span');n.textContent=d.name;b.append(n);b.dataset.part='ic:'+d.id;grabbable(b,'ic:'+d.id);return b}));edges();
   sized();
 }
 function bring(name,doc){
@@ -630,7 +632,7 @@ function bring(name,doc){
   if(!d)return ask('Could not import '+name,'It is damaged, or too big to use as an IC.',[['OK']]);
   if(!d.pins.length)return ask('No pins in '+name,'An IC needs legs. Open '+name+', wire a Pin part to each place you want one, save it, and import it again.',[['OK']]);
   if(old)return ask(name+' is already here','Update it to this version?',[['Update',()=>{const s=snap(),q=update(old,doc);keep(s);ui();$('menu').hidden=true;say(q.same?name+' was already up to date':name+' updated'+(q.lost?'. '+many(q.lost,'wire')+' left loose':''))}],['Cancel']]);
-  const s=snap();defs.set(d.id,d);keep(s);ui();$('menu').hidden=true;say(name+' is in the bottom row. Drag it up');
+  const s=snap();defs.set(d.id,d);keep(s);ui();$('menu').hidden=true;say(name+' is at the end of the tray. Drag it up');$('tray').scrollLeft=1e6;
 }
 // Which leg of the new version each old leg is: the same pin, or else one with the same name.
 function follow(a,b){const m=a.pins.map(p=>b.pins.findIndex(q=>q.u===p.u));return m.map((j,i)=>j<0?b.pins.findIndex((q,k)=>q.n===a.pins[i].n&&!m.includes(k)):j)}
@@ -859,15 +861,41 @@ function openList(ic=false){
 
 /* ---------- part buttons: drag to add, tap to look up ---------- */
 const named=t=>t.startsWith('ic:')?defs.get(+t.slice(3)).name:T[t].n;
-let grab=null;
-function grabbable(b,t){
-  b.addEventListener('touchmove',e=>{if(!t.startsWith('ic:')||grab?.live)e.preventDefault()},{passive:false});
-  b.addEventListener('pointerdown',e=>{if(grab)return;try{b.setPointerCapture(e.pointerId)}catch{}grab={id:e.pointerId,x:e.clientX,y:e.clientY}});
+// Sideways scrolls the tray, up pulls a part out. Nothing happens until the finger has clearly picked one, and then
+// it keeps to it, so a scroll that drifts up stays a scroll and a pull that drifts sideways stays a pull.
+let grab=null,glide=0;
+const SURE=10,UNSURE=26,LEAN=1.5,ESCAPE=40;
+function heading(dx,dy){
+  const x=Math.abs(dx),y=Math.abs(dy),d=Math.hypot(dx,dy);if(d<SURE)return null;
+  if(x>=y*LEAN)return'scroll';if(y>=x*LEAN)return'pull';
+  return d<UNSURE?null:x>y?'scroll':'pull'; // On the diagonal, wait for more before choosing.
+}
+const edges=()=>{const q=$('tray');q.classList.toggle('l',q.scrollLeft>2);q.classList.toggle('r',q.scrollLeft<q.scrollWidth-q.clientWidth-2)};
+function coast(v){
+  cancelAnimationFrame(glide);glide=0;if(Math.abs(v)<.05||still.matches)return;let t0=performance.now();
+  const go=t=>{const dt=Math.min(40,t-t0),q=$('tray'),x=q.scrollLeft;t0=t;q.scrollLeft-=v*dt;v*=Math.pow(.996,dt);glide=Math.abs(v)>.03&&(dt<1||q.scrollLeft!==x)?requestAnimationFrame(go):0};glide=requestAnimationFrame(go);
+}
+function trayTouch(b,t){
+  b.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+  b.addEventListener('pointerdown',e=>{
+    if(grab||!t&&e.target!==b)return;try{b.setPointerCapture(e.pointerId)}catch{}
+    grab={b,id:e.pointerId,x:e.clientX,y:e.clientY,lx:e.clientX,lt:e.timeStamp,v:0,caught:!!glide};cancelAnimationFrame(glide);glide=0;
+  });
   b.addEventListener('pointermove',e=>{
-    if(grab?.id!==e.pointerId)return;
+    if(grab?.id!==e.pointerId||grab.b!==b)return;
+    if(!grab.way){
+      grab.way=heading(e.clientX-grab.x,e.clientY-grab.y);if(!grab.way)return;
+      info();if(!t&&grab.way==='pull')grab.way='none';
+      if(grab.way==='pull')say('Drag the '+named(t)+' up onto the canvas');
+    }
+    if(grab.way==='scroll'){
+      // A finger well above the tray can only mean pulling the part out after all.
+      if(t&&e.clientY<$('parts').getBoundingClientRect().top-ESCAPE)grab.way='pull';
+      else{const dx=e.clientX-grab.lx,dt=Math.max(1,e.timeStamp-grab.lt);$('tray').scrollLeft-=dx;grab.v=.7*(dx/dt)+.3*grab.v;grab.lx=e.clientX;grab.lt=e.timeStamp;return}
+    }
+    if(grab.way!=='pull')return;
     if(!grab.live){
-      if(!grab.far&&Math.hypot(e.clientX-grab.x,e.clientY-grab.y)>=MOVE){grab.far=1;info();say('Drag the '+named(t)+' up onto the canvas')}
-      if(!grab.far||ptr.size||!offPanel(e))return;
+      if(ptr.size||!offPanel(e))return;
       if(t.startsWith('ic:')&&count(els)+defs.get(+t.slice(3)).size>LIMIT){say('Too many parts to add that');return}
       // Off the panel: from here on it is an ordinary drag of a selected part.
       grab.live=1;cyc=null;const s=snap(),was=sel,w=world(pos(e)),q=add(t,grid(w.x),grid(w.y));sel={e:q.id};compile();ui();
@@ -876,16 +904,17 @@ function grabbable(b,t){
     moved(e);if(act&&!dead&&(t!=='pin'||!offPanel(e)))say(offPanel(e)?'Placing '+named(t):'Let go to remove');
   });
   const up=e=>{
-    if(grab?.id!==e.pointerId)return;const q=grab;grab=null;
-    if(!q.live){if(!q.far&&e.type==='pointerup')info(t);return}
+    if(grab?.id!==e.pointerId||grab.b!==b)return;const q=grab;grab=null;
+    if(q.way==='scroll'){if(e.type==='pointerup'&&e.timeStamp-q.lt<60)coast(q.v);return}
+    if(!q.live){if(t&&!q.way&&!q.caught&&e.type==='pointerup')info(t);return}
     const mine=act&&!dead;
     if(mine&&!offPanel(e)){cancel();say('Cancelled')}
     else if(mine){sel=null;say(named(t)+' added')} // Locked straight away, so the next drag can pull a wire.
     end(e);ui();
   };
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
-  b.addEventListener('click',e=>{if(!e.detail)info(t)});
 }
+function grabbable(b,t){trayTouch(b,t);b.addEventListener('click',e=>{if(!e.detail)info(t)})}
 const offPanel=e=>e.clientY<$('parts').getBoundingClientRect().top;
 
 const LATE=' It answers one step after its inputs change.',LOOSE=' An input with nothing on it counts as off.';
@@ -981,18 +1010,17 @@ function picture(t){
 $('iclose').onclick=()=>info();
 
 /* ---------- buttons ---------- */
-for(const r of[['button','switch','clock','lamp','node','pin','buffer'],['not','and','or','xor','nand','nor','xnor']]){
-  const d=document.createElement('div');d.className='row';
-  for(const t of r){const b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);d.append(b)}
-  $('parts').append(d);
+{ // Three rows, filled a column at a time. ICs carry on to the right.
+  const rows=[['button','switch','clock','lamp','node','pin'],['and','or','xor','nand','nor','xnor'],['not','buffer','timer','mux','demux','pla']];
+  for(let i=0;i<6;i++)for(const q of rows){const t=q[i],b=document.createElement('button');b.textContent=T[t].n;b.dataset.part=t;grabbable(b,t);$('tray').append(b)}
+  trayTouch($('tray'),null);$('tray').addEventListener('scroll',edges);
 }
-{const d=document.createElement('div');d.className='row';d.id='ics';$('parts').append(d)}
 $('file').onclick=fileMenu;$('del').onclick=remove;
 SPEEDS.forEach(([n,v],i)=>$('speed').add(new Option(v?n+' ('+v+(v>1?' steps':' step')+' a second)':'Pause',i,i===speed,i===speed)));
 $('speed').onchange=()=>{speed=+$('speed').value;const[n,v]=SPEEDS[speed];$('speedname').textContent=n;$('speedbox').classList.toggle('paused',!v);if(!v)owed=0;say(v?'Speed: '+n.toLowerCase():'Paused. You can still build');$('speed').blur()};
 $('undo').onclick=()=>{if(undo.length){redo.push(snap());restore(undo.pop());say('Undone')}};
 $('redo').onclick=()=>{if(redo.length){undo.push(snap());restore(redo.pop());say('Redone')}};
-addEventListener('resize',()=>{dirty=true;if(ruling)showGrid();if(!$('info').hidden)info()});
+addEventListener('resize',()=>{dirty=true;edges();if(ruling)showGrid();if(!$('info').hidden)info()});
 
 let last=performance.now(),owed=0;
 function frame(t){animate((t-last)/1000);owed=Math.min(owed+(t-last)/1000*SPEEDS[speed][1],60);last=t;while(owed>=1){step();owed--}if(dirty){dirty=false;draw();if(ruling)lights()}requestAnimationFrame(frame)}
