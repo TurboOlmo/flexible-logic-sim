@@ -6,7 +6,7 @@ it does; this shows what was meant.
 - **[Owner]** The owner asked for this. Don't change it without asking.
 - **[Default]** An assistant picked it and the owner has used it since. Reasonable to revisit, but ask.
 
-Covers Build 1 to Build 27. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
+Covers Build 1 to Build 28. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
 "Tried or considered, and dropped", so nobody brings it back by accident.
 
 
@@ -69,6 +69,8 @@ Covers Build 1 to Build 27. **[Owner]** Every new decision gets logged here as i
   connect. This was chosen *instead of* making targets bigger, because bigger targets fail when parts are
   close together. The nearest dot wins.
   - **[Default]** A large ring marks the target, so it can be seen around a fingertip.
+  - **[Owner] A label above the ring says which leg it is (Build 28)**, readable even when zoomed far out.
+    **[Default]** It keeps one size on screen, and moves beside the ring when there is no room above.
 - **[Owner] Tapping the same spot goes down one layer each time.** After the last layer nothing is selected,
   then it starts over. With one thing there, the second tap deselects. Tapping empty space always
   deselects.
