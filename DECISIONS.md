@@ -6,7 +6,7 @@ it does; this shows what was meant.
 - **[Owner]** The owner asked for this. Don't change it without asking.
 - **[Default]** An assistant picked it and the owner has used it since. Reasonable to revisit, but ask.
 
-Covers Build 1 to Build 30. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
+Covers Build 1 to Build 31. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
 "Tried or considered, and dropped", so nobody brings it back by accident.
 
 
@@ -170,7 +170,10 @@ Covers Build 1 to Build 30. **[Owner]** Every new decision gets logged here as i
   - **[Owner] 8 outputs was too few (Build 29).** **[Default]** Now up to 16.
   - **[Owner] Up to 26 inputs (Build 30)**, because 16 was too few. They are lettered A to Z, so going
     higher needs new names first. More than 31 outputs would need a different way of storing them.
-  - **[Default]** Up to 64 rules, and 16 outputs. New ones remember the last size, not the rules.
+  - **[Owner] The rule limit has to be very high (Build 31).** Covering every pair of inputs takes 45 rules
+    for 10 inputs and 325 for 26. **[Default]** The limit is 999. Only the rows near the screen are built,
+    so a full grid stays as quick as a short one. All rows must keep the same height for that to work.
+  - **[Default]** New ones remember the last size, not the rules.
 - **[Default]** Clock is 15 steps on, 15 off.
 - **[Default]** When a leg disappears, for any reason, its wire is left on a loose node in the same place.
   Never delete someone's wire silently.
