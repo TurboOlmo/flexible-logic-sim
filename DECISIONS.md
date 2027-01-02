@@ -6,7 +6,7 @@ it does; this shows what was meant.
 - **[Owner]** The owner asked for this. Don't change it without asking.
 - **[Default]** An assistant picked it and the owner has used it since. Reasonable to revisit, but ask.
 
-Covers Build 1 to Build 29. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
+Covers Build 1 to Build 30. **[Owner]** Every new decision gets logged here as it is made. When one changes, update its entry and add the old version to
 "Tried or considered, and dropped", so nobody brings it back by accident.
 
 
@@ -167,8 +167,10 @@ Covers Build 1 to Build 29. **[Owner]** Every new decision gets logged here as i
   - **[Owner] Every column has to be reachable, and the squares must not shrink to fit (Build 26).**
     **[Default]** When they don't all fit, a scroll bar appears above them. Dragging the letters scrolls too.
     The rule numbers stay in place.
-  - **[Owner] 8 outputs was too few (Build 29).** **[Default]** Now up to 16, the same as the inputs.
-  - **[Default]** Up to 16 inputs, 16 outputs and 64 rules. New ones remember the last size, not the rules.
+  - **[Owner] 8 outputs was too few (Build 29).** **[Default]** Now up to 16.
+  - **[Owner] Up to 26 inputs (Build 30)**, because 16 was too few. They are lettered A to Z, so going
+    higher needs new names first. More than 31 outputs would need a different way of storing them.
+  - **[Default]** Up to 64 rules, and 16 outputs. New ones remember the last size, not the rules.
 - **[Default]** Clock is 15 steps on, 15 off.
 - **[Default]** When a leg disappears, for any reason, its wire is left on a loose node in the same place.
   Never delete someone's wire silently.
